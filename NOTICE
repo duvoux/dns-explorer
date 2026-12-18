@@ -1,0 +1,19 @@
+dns-explorer
+Copyright (c) 2025-2026 Julien Duvoux. Code under the MIT license (see LICENSE).
+
+Public data written into the code:
+
+- src/lib/dns.ts lists the addresses of the 13 root name servers, as published at https://www.iana.org/domains/root/servers.
+- src/lib/dnssec.ts holds the DNSSEC root trust anchors (KSK-2017 and KSK-2024) published by IANA at
+  https://data.iana.org/root-anchors/root-anchors.xml.
+
+Third-party content:
+
+- public/k8s/3d/studio.env
+  A copy of environmentSpecular.env from Babylon.js Assets (https://github.com/BabylonJS/Assets),
+  by the Babylon.js team and contributors, under the Creative Commons Attribution 4.0 International
+  license (https://creativecommons.org/licenses/by/4.0/). Not modified, only renamed. Its path is shared
+  with the k8s explorer of the same site.
+
+npm dependencies (Astro, Tailwind CSS, Babylon.js) and Rust crates (Tauri and its plugins) keep their own licenses; they are not
+copied into this repository.

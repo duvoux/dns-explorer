@@ -1,0 +1,23 @@
+{
+  "name": "dns-explorer",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A DNS checker in the browser: every record type, resolver comparison, trace from the root, DNSSEC validation, mail records and a health report, over DNS-over-HTTPS or a small local bridge for UDP/TCP 53",
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@astrojs/tailwind": "^6.0.2",
+    "@babylonjs/core": "^8.56.2",
+    "astro": "^5.7.0",
+    "tailwindcss": "^3.4.17"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

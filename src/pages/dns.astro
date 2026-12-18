@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+import DnsExplorer from '../components/DnsExplorer.astro';
+---
+
+<Layout lang="fr" title="Vérificateur DNS" description="Vérificateur DNS dans le navigateur : tous les types d’enregistrement, comparaison entre résolveurs (propagation), délégation et trace depuis la racine, validation DNSSEC, SPF, DKIM, DMARC, MTA-STS, BIMI, reverse DNS et rapport de santé du domaine.">
+  <main data-explorer class="p-4 max-w-6xl mx-auto">
+    <div class="flex justify-between items-center mb-6">
+      <a href="/" class="text-terminal-green hover:text-terminal-blue text-sm">← index</a>
+      <div class="flex gap-2">
+        <a href="/en/dns" class="text-xs border border-terminal-yellow/50 text-terminal-yellow hover:bg-terminal-yellow/10 px-3 py-1 rounded">English</a>
+        <a href="/es/dns" class="text-xs border border-terminal-yellow/50 text-terminal-yellow hover:bg-terminal-yellow/10 px-3 py-1 rounded">Español</a>
+      </div>
+    </div>
+    <h1 class="text-3xl text-terminal-green font-bold mb-2">Vérificateur DNS</h1>
+    <p class="text-terminal-dim text-sm mb-6">Tous les enregistrements d’un domaine, comparés d’un résolveur à l’autre, la chaîne de délégation depuis la racine, DNSSEC vérifié dans votre navigateur, le courrier (SPF et ses requêtes, DKIM, DMARC, MTA-STS, BIMI), le reverse DNS et un rapport de santé qui explique chaque problème.</p>
+    <DnsExplorer lang="fr" />
+  </main>
+</Layout>

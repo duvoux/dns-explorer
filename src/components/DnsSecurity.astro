@@ -1,0 +1,147 @@
+---
+// /dns/securite: what the /dns page and its optional local bridge do, in the three site languages.
+// The bridge's SHA-256 is computed at build time from the very file the site serves.
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+interface Props {
+  lang: 'fr' | 'en' | 'es';
+}
+const { lang } = Astro.props;
+
+const bridge = readFileSync('public/dns/dns-bridge.py');
+const sha = createHash('sha256').update(bridge).digest('hex');
+const kib = Math.round(bridge.length / 1024);
+const lines = bridge.toString('utf8').split('\n').length;
+// Public repository: shown once it exists (empty = not published yet)
+const REPO = 'https://github.com/duvoux/dns-explorer';
+const page = lang === 'fr' ? '/dns' : `/${lang}/dns`;
+
+type Row = [string, string];
+type Block = { h: string; p?: string[]; rows?: Row[]; list?: string[] };
+const C: Record<Props['lang'], { title: string; intro: string; back: string; check: string; repo: string; noRepo: string; blocks: Block[] }> = {
+  fr: {
+    title: 'Sécurité de /dns',
+    intro: 'Le vérificateur DNS tourne dans votre navigateur. Le pont, facultatif, tourne sur votre machine. Voici ce que chacun envoie, à qui, et ce que le pont accepte de faire.',
+    back: '← retour au vérificateur DNS',
+    check: 'Vérifier que le pont téléchargé est bien celui-ci :',
+    repo: 'Code source (page et pont, licence MIT) :',
+    noRepo: 'Le dépôt public du code (page et pont) est en préparation.',
+    blocks: [
+      { h: 'Sans pont', p: [
+        'Chaque requête part de votre navigateur, en DNS-over-HTTPS (RFC 8484), vers le résolveur que vous choisissez : Cloudflare par défaut, ou Google, DNS.SB, Control D, AliDNS. Ce résolveur voit donc les noms que vous analysez, comme pour n’importe quelle navigation.',
+        'duvoux.net ne sert que des fichiers statiques : il ne reçoit ni les noms analysés, ni les réponses. Rien n’est enregistré, hormis dans l’onglet du navigateur (sessionStorage) les sélecteurs DKIM saisis et l’adresse du pont.',
+        'La validation DNSSEC est faite dans la page : elle demande les enregistrements avec leurs signatures (DO=1, CD=1) et vérifie chaque signature avec WebCrypto, depuis les ancres de confiance de la racine publiées par l’IANA (KSK-2017 et KSK-2024), sans faire confiance au résolveur.',
+      ] },
+      { h: 'Avec le pont', p: [
+        'Le pont envoie lui-même les messages DNS que la page construit, en UDP ou TCP vers le port 53 de l’adresse donnée : serveurs racine et faisant autorité (vraie trace), résolveurs sans DNS-over-HTTPS ouvert aux pages web (Quad9, OpenDNS, AdGuard…), résolveurs de votre réseau. Navigateur → pont sur 127.0.0.1 (HTTP, avec un jeton) → serveurs DNS. Rien ne passe par duvoux.net.',
+      ] },
+      { h: 'Les gardes du pont', rows: [
+        ['Boucle locale seulement', 'Il écoute sur 127.0.0.1 et ne répond qu’aux en-têtes Host 127.0.0.1 ou localhost, ce qui bloque le DNS rebinding.'],
+        ['Une seule page', 'CORS limité à https://duvoux.net et aux --origin que vous ajoutez ; --no-default-origin retire duvoux.net. Toute autre origine reçoit un 403.'],
+        ['Jeton', 'Un jeton aléatoire est affiché au démarrage et vérifié à chaque requête, en temps constant. Le lien le porte dans le fragment d’URL (#…), que le navigateur n’envoie jamais à un serveur ; la page le retire aussitôt de la barre d’adresse.'],
+        ['Requêtes DNS seulement', 'Le serveur visé doit être une adresse IP (jamais un nom), le port est toujours 53, et le message doit être une requête standard à une seule question. Les transferts de zone (AXFR, IXFR) sont refusés. Le pont ne sert donc pas de relais vers d’autres services.'],
+        ['MTA-STS', 'Une seule lecture web : https://mta-sts.<domaine>/.well-known/mta-sts.txt, certificat vérifié, sans redirection, 64 Ko au plus. Aucune autre adresse ne peut être demandée.'],
+        ['Rien d’autre', 'Pas de fichier lu ou écrit, pas de commande lancée depuis la page, rien de conservé. Au démarrage, le pont lit la liste de vos résolveurs (resolv.conf, scutil --dns sous macOS, client DNS sous Windows) pour les proposer à la page. Chaque requête est affichée dans son terminal (--quiet pour les taire).'],
+      ] },
+      { h: 'À quoi vous faites confiance', list: [
+        'Aux résolveurs que vous interrogez : ils voient les noms demandés. Avec le pont, les serveurs faisant autorité et vos résolveurs voient aussi votre adresse IP.',
+        'À la page que vous ouvrez : une page dont le pont accepte l’origine peut lui faire envoyer des requêtes DNS, et rien de plus. Pour ne dépendre que de votre propre copie, construisez la page vous-même et lancez le pont avec --no-default-origin --origin http://localhost:4321.',
+        'Au script du pont : un seul fichier lisible, bibliothèque standard Python uniquement. Comparez son empreinte ci-dessus.',
+      ] },
+    ],
+  },
+  en: {
+    title: '/dns security',
+    intro: 'The DNS checker runs in your browser. The optional bridge runs on your machine. Here is what each one sends, to whom, and what the bridge agrees to do.',
+    back: '← back to the DNS checker',
+    check: 'Check that the bridge you downloaded is this one:',
+    repo: 'Source code (page and bridge, MIT licence):',
+    noRepo: 'The public repository of the code (page and bridge) is being prepared.',
+    blocks: [
+      { h: 'Without the bridge', p: [
+        'Every query leaves your browser over DNS-over-HTTPS (RFC 8484) to the resolver you pick: Cloudflare by default, or Google, DNS.SB, Control D, AliDNS. That resolver therefore sees the names you analyse, as with any browsing.',
+        'duvoux.net only serves static files: it never receives the names analysed nor the answers. Nothing is stored, except in the browser tab (sessionStorage) the DKIM selectors you typed and the bridge address.',
+        'DNSSEC validation happens in the page: it asks for the records with their signatures (DO=1, CD=1) and checks each signature with WebCrypto, from the root trust anchors published by IANA (KSK-2017 and KSK-2024), without trusting the resolver.',
+      ] },
+      { h: 'With the bridge', p: [
+        'The bridge itself sends the DNS messages the page builds, over UDP or TCP to port 53 of the given address: root and authoritative servers (real trace), resolvers with no DNS-over-HTTPS open to web pages (Quad9, OpenDNS, AdGuard…), your network’s resolvers. Browser → bridge on 127.0.0.1 (HTTP, with a token) → DNS servers. Nothing goes through duvoux.net.',
+      ] },
+      { h: 'The bridge’s safeguards', rows: [
+        ['Loopback only', 'It listens on 127.0.0.1 and only answers Host headers 127.0.0.1 or localhost, which blocks DNS rebinding.'],
+        ['One page', 'CORS limited to https://duvoux.net and the --origin you add; --no-default-origin drops duvoux.net. Any other origin gets a 403.'],
+        ['Token', 'A random token is printed at start and checked on every request, in constant time. The link carries it in the URL fragment (#…), which browsers never send to a server; the page removes it from the address bar at once.'],
+        ['DNS queries only', 'The target server must be an IP address (never a name), the port is always 53, and the message must be a standard query with one question. Zone transfers (AXFR, IXFR) are refused. So the bridge cannot relay to other services.'],
+        ['MTA-STS', 'A single web read: https://mta-sts.<domain>/.well-known/mta-sts.txt, certificate checked, no redirects, 64 KB at most. No other address can be asked for.'],
+        ['Nothing else', 'No file read or written, no command run from the page, nothing kept. At start the bridge reads your resolver list (resolv.conf, scutil --dns on macOS, the DNS client on Windows) to offer them to the page. Every query is printed in its terminal (--quiet silences them).'],
+      ] },
+      { h: 'What you trust', list: [
+        'The resolvers you query: they see the names asked. With the bridge, authoritative servers and your resolvers also see your IP address.',
+        'The page you open: a page whose origin the bridge accepts can make it send DNS queries, nothing more. To depend only on your own copy, build the page yourself and run the bridge with --no-default-origin --origin http://localhost:4321.',
+        'The bridge script: one readable file, Python standard library only. Compare its fingerprint above.',
+      ] },
+    ],
+  },
+  es: {
+    title: 'Seguridad de /dns',
+    intro: 'El verificador DNS funciona en su navegador. El puente, opcional, funciona en su equipo. Esto es lo que cada uno envía, a quién, y lo que el puente acepta hacer.',
+    back: '← volver al verificador DNS',
+    check: 'Compruebe que el puente descargado es este:',
+    repo: 'Código fuente (página y puente, licencia MIT):',
+    noRepo: 'El repositorio público del código (página y puente) está en preparación.',
+    blocks: [
+      { h: 'Sin puente', p: [
+        'Cada consulta sale de su navegador en DNS-over-HTTPS (RFC 8484) hacia el resolutor que elija: Cloudflare por defecto, o Google, DNS.SB, Control D, AliDNS. Ese resolutor ve por tanto los nombres que analiza, como en cualquier navegación.',
+        'duvoux.net solo sirve archivos estáticos: no recibe ni los nombres analizados ni las respuestas. No se guarda nada, salvo en la pestaña del navegador (sessionStorage) los selectores DKIM introducidos y la dirección del puente.',
+        'La validación DNSSEC se hace en la página: pide los registros con sus firmas (DO=1, CD=1) y verifica cada firma con WebCrypto, desde las anclas de confianza de la raíz publicadas por la IANA (KSK-2017 y KSK-2024), sin fiarse del resolutor.',
+      ] },
+      { h: 'Con el puente', p: [
+        'El propio puente envía los mensajes DNS que construye la página, en UDP o TCP hacia el puerto 53 de la dirección indicada: servidores raíz y autoritativos (traza real), resolutores sin DNS-over-HTTPS abierto a páginas web (Quad9, OpenDNS, AdGuard…), resolutores de su red. Navegador → puente en 127.0.0.1 (HTTP, con un token) → servidores DNS. Nada pasa por duvoux.net.',
+      ] },
+      { h: 'Las salvaguardas del puente', rows: [
+        ['Solo bucle local', 'Escucha en 127.0.0.1 y solo responde a las cabeceras Host 127.0.0.1 o localhost, lo que bloquea el DNS rebinding.'],
+        ['Una sola página', 'CORS limitado a https://duvoux.net y a los --origin que añada; --no-default-origin quita duvoux.net. Cualquier otro origen recibe un 403.'],
+        ['Token', 'Un token aleatorio se muestra al arrancar y se comprueba en cada petición, en tiempo constante. El enlace lo lleva en el fragmento de la URL (#…), que el navegador nunca envía a un servidor; la página lo quita enseguida de la barra de direcciones.'],
+        ['Solo consultas DNS', 'El servidor de destino debe ser una dirección IP (nunca un nombre), el puerto es siempre 53, y el mensaje debe ser una consulta estándar con una sola pregunta. Las transferencias de zona (AXFR, IXFR) se rechazan. El puente no sirve pues de relé hacia otros servicios.'],
+        ['MTA-STS', 'Una sola lectura web: https://mta-sts.<dominio>/.well-known/mta-sts.txt, certificado verificado, sin redirección, 64 KB como máximo. No se puede pedir ninguna otra dirección.'],
+        ['Nada más', 'Ningún archivo leído o escrito, ninguna orden lanzada desde la página, nada guardado. Al arrancar, el puente lee la lista de sus resolutores (resolv.conf, scutil --dns en macOS, el cliente DNS en Windows) para ofrecerlos a la página. Cada consulta se muestra en su terminal (--quiet para callarlas).'],
+      ] },
+      { h: 'En qué confía', list: [
+        'En los resolutores que consulta: ven los nombres pedidos. Con el puente, los servidores autoritativos y sus resolutores ven también su dirección IP.',
+        'En la página que abre: una página cuyo origen acepta el puente puede hacerle enviar consultas DNS, nada más. Para depender solo de su propia copia, construya la página usted mismo y lance el puente con --no-default-origin --origin http://localhost:4321.',
+        'En el script del puente: un solo archivo legible, solo biblioteca estándar de Python. Compare su huella arriba.',
+      ] },
+    ],
+  },
+};
+const T = C[lang];
+const code = 'bg-black/40 border border-terminal-green/20 rounded px-2 py-1 text-terminal-cyan break-all';
+---
+
+<article class="font-mono text-sm text-terminal-white space-y-6">
+  <h1 class="text-2xl text-terminal-green font-bold">🔒 {T.title}</h1>
+  <p>{T.intro}</p>
+  <p class="text-xs"><a href={page} class="text-terminal-green underline">{T.back}</a></p>
+
+  <section class="border border-terminal-green/30 rounded p-4 space-y-2">
+    <p class="text-terminal-dim">dns-bridge.py · {kib} KiB · {lines} {({ fr: 'lignes', en: 'lines', es: 'líneas' })[lang]} · SHA-256</p>
+    <p><code class={code}>{sha}</code></p>
+    <p class="text-terminal-dim">{T.check}</p>
+    <p><code class={code}>curl -s https://duvoux.net/dns/dns-bridge.py | shasum -a 256</code></p>
+    {REPO ? <p class="text-terminal-dim">{T.repo} <a href={REPO} class="text-terminal-cyan underline">{REPO.replace('https://', '')}</a></p>
+          : <p class="text-terminal-dim">{T.noRepo}</p>}
+  </section>
+
+  {T.blocks.map((b) => (
+    <section>
+      <h2 class="text-lg text-terminal-green font-bold mb-2">{b.h}</h2>
+      {b.p?.map((t) => <p class="mb-2">{t}</p>)}
+      {b.rows && (
+        <dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[12rem_1fr]">
+          {b.rows.map(([k, v]) => (<><dt class="text-terminal-cyan">{k}</dt><dd>{v}</dd></>))}
+        </dl>
+      )}
+      {b.list && <ul class="list-disc ml-5 space-y-1">{b.list.map((t) => <li>{t}</li>)}</ul>}
+    </section>
+  ))}
+</article>
