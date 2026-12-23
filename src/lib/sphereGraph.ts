@@ -138,6 +138,8 @@ export class SphereGraph {
   private ro: ResizeObserver;
   private colors = { text: '#d1d5db', dim: '#6b7280', link: 'rgba(34,211,238,', edge: 'rgba(156,163,175,' };
   private dirty = true;
+  /** colours and lettering read again (light and dark switched) */
+  retheme() { this.readTheme(); this.dirty = true; }
 
   private static byCanvas = new WeakMap<HTMLCanvasElement, SphereGraph>();
   /** Instance drawing on this canvas (tools create theirs lazily) */
@@ -154,6 +156,7 @@ export class SphereGraph {
     this.readTheme();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
+    this.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     this.resize();
     this.bind();
     this.loop = this.loop.bind(this);
@@ -164,9 +167,13 @@ export class SphereGraph {
   private spinOff: () => void;
   private bgOff: () => void;
 
+  private mo = new MutationObserver(() => { this.readTheme(); this.dirty = true; });
+  private type = { family: 'ui-monospace, monospace', small: 10 };
   private readTheme() {
-    const cs = getComputedStyle(document.documentElement);
+    const cs = getComputedStyle(this.canvas);
     const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+    // Redesigned pages: their own lettering, a little larger
+    if (document.documentElement.matches('.topic-theme[data-redone]')) this.type = { family: cs.fontFamily, small: 12 };
     this.colors.text = v('--t-white', '#d1d5db');
     this.colors.dim = v('--t-gray', '#6b7280');
   }
@@ -596,7 +603,7 @@ export class SphereGraph {
       }
       if (n === this.selected || n === this.hover) {
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#fff';
+        ctx.strokeStyle = this.colors.text;
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -612,8 +619,8 @@ export class SphereGraph {
     const hubOrder = sorted.filter((n) => n.kind === 'hub' && n.sz > 0.15).sort((a, b) => rank(b) - rank(a));
     for (const n of hubOrder) {
       const on = !hl || hl === n.group;
-      const size = Math.round(10 + 2 * n.scale * Math.min(1.5, this.zoom));
-      ctx.font = `${size}px ui-monospace, monospace`;
+      const size = Math.round(this.type.small + 2 * n.scale * Math.min(1.5, this.zoom));
+      ctx.font = `${size}px ${this.type.family}`;
       const text = `${n.group} (${n.count})`;
       const w = ctx.measureText(text).width;
       const y = n.sy - n.size * n.scale - 3;
@@ -624,7 +631,7 @@ export class SphereGraph {
       ctx.fillStyle = this.colors.text;
       ctx.fillText(text, n.sx, y);
     }
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = `${this.type.small}px ${this.type.family}`;
     for (const n of sorted) {
       if (n.sz < 0.05 || n.kind === 'hub') continue;
       const on = !hl || hl === n.group;
@@ -635,7 +642,7 @@ export class SphereGraph {
         if (!forced && !free(...box)) continue;
         placed.push(box);
         ctx.globalAlpha = n === this.hover || n === this.selected ? 1 : depthAlpha(n.sz) * 0.85;
-        ctx.font = '10px ui-monospace, monospace';
+        ctx.font = `${this.type.small}px ${this.type.family}`;
         ctx.fillStyle = this.colors.dim;
         ctx.fillText(n.item!.label, n.sx, n.sy - 4);
       }
@@ -648,6 +655,7 @@ export class SphereGraph {
     this.spinOff();
     this.bgOff();
     this.ro.disconnect();
+    this.mo.disconnect();
     window.removeEventListener('pointerdown', this.onWinDown, true);
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('keyup', this.onKeyUp, true);

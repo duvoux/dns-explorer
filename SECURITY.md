@@ -80,7 +80,7 @@ force quit), since its standard input then closes.
   string (`?q=domain` when you share a link to an analysis), never the `#fragment`. They feed a private traffic
   statistics page.
 - There is no analytics script, no cookie and no tracker on /dns.
-- duvoux.net loads the JetBrains Mono font from Google Fonts. A build from this repository doesn't.
+- duvoux.net loads its fonts from Google Fonts. A build from this repository doesn't: they are part of it.
 
 ## Reporting a problem
 

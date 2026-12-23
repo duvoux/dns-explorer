@@ -3,6 +3,8 @@
 // in advanced mode, the visitor's local bridge (public/dns/dns-bridge.py) that speaks UDP/TCP 53 itself.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import '../styles/tools-dns.css';
+import ToolIcon from './ToolIcon.astro';
 import { UI, type Lang } from '../lib/dnsText';
 
 interface Props { lang: Lang }
@@ -15,35 +17,42 @@ const btn = 'border border-terminal-green/50 text-terminal-green hover:bg-termin
 const field = 'bg-transparent border border-terminal-green/30 rounded px-2 py-1 text-terminal-green font-mono text-sm focus:outline-none focus:border-terminal-green';
 const code = 'bg-black/40 border border-terminal-green/20 rounded px-2 py-0.5 text-terminal-cyan';
 const tabs = Object.entries(S.tabs) as [string, string][];
+const PATH = {
+  fr: { label: 'Le chemin du nom, depuis la racine' }, en: { label: 'The path of the name, from the root' }, es: { label: 'El camino del nombre, desde la raíz' },
+}[lang];
+const ICONS: Record<string, string> = { health: 'health', records: 'list', propagation: 'globe', delegation: 'org', dnssec: 'shield', mail: 'mail', reverse: 'reach', view3d: 'cube' };
 const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnssec-failed.org', '1.1.1.1'];
 ---
 
 <div id="dns" data-lang={lang} class="font-mono text-sm">
-  <form id="dns-form" class="flex flex-wrap items-end gap-2 mb-2">
-    <label class="flex flex-col gap-1 text-terminal-dim text-xs grow min-w-[16rem]">{S.domain}
+  <form id="dns-form" class="dn-form flex flex-wrap items-end gap-2 mb-2">
+    <label class="dn-q flex flex-col gap-1 text-terminal-dim text-xs grow min-w-[16rem]"><span>{S.domain}</span>
       <input id="dns-q" class={`${field} py-2 text-base`} autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="example.com" required />
     </label>
-    <label class="flex flex-col gap-1 text-terminal-dim text-xs">{S.type}
+    <label class="flex flex-col gap-1 text-terminal-dim text-xs"><span>{S.type}</span>
       <select id="dns-type" class={`${field} py-2`}>
         <option value="ALL">{S.all}</option>
         {TYPES.map((t) => <option value={t}>{t}</option>)}
       </select>
     </label>
-    <label class="flex flex-col gap-1 text-terminal-dim text-xs">{S.resolver}
+    <label class="flex flex-col gap-1 text-terminal-dim text-xs"><span>{S.resolver}</span>
       <select id="dns-res" class={`${field} py-2`}></select>
     </label>
-    <button type="submit" class={`${btn} py-2`}>{S.analyse}</button>
+    <button type="submit" class={`${btn} lk-primary py-2`}>{S.analyse}</button>
   </form>
-  <p class="text-terminal-dim text-xs mb-1">{S.examples} {examples.map((e) => <a href={`?q=${e}`} data-example={e} class="text-terminal-cyan hover:underline mr-2">{e}</a>)}</p>
-  <p class="text-terminal-dim text-xs mb-4">{S.privacy} <span id="dns-bridge-state"></span></p>
+  <p class="dn-ex text-terminal-dim text-xs mb-1"><span>{S.examples}</span> {examples.map((e) => <a href={`?q=${e}`} data-example={e} class="text-terminal-cyan hover:underline mr-2">{e}</a>)}</p>
+  <p class="dn-priv text-terminal-dim text-xs mb-4">{S.privacy} <span id="dns-bridge-state"></span></p>
+  <ol id="dns-path" class="lk-only dn-path" aria-label={PATH.label}></ol>
 
   <style>#dns-tabs button[aria-pressed="true"] { background: color-mix(in srgb, var(--t-green) 18%, transparent); }</style>
-  <nav id="dns-tabs" class="flex flex-wrap gap-1 mb-4" aria-label="views" hidden>
-    {tabs.map(([id, label]) => <button type="button" data-tab={id} class={btn}>{label}</button>)}
+  <div id="dns-work">
+  <nav id="dns-tabs" class="lk-side flex flex-wrap gap-1 mb-4" aria-label="views" hidden>
+    {tabs.map(([id, label]) => <button type="button" data-tab={id} class={btn}><ToolIcon name={ICONS[id]} />{label}</button>)}
   </nav>
   <p id="dns-error" class="text-terminal-red mb-3" hidden></p>
   <div id="dns-panels">
     {tabs.map(([id]) => <section data-panel={id} hidden></section>)}
+  </div>
   </div>
 
   <details id="dns-bridge" class="border border-terminal-green/30 rounded p-4 mt-8">
@@ -77,6 +86,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   import { validate, type Validation, type Status } from '../lib/dnssec';
   import { health, delegation, trace, authServers, compare, zoneOf, type Health, type TraceStep, type Compared } from '../lib/dnsHealth';
   import { Dns3DView, type Tree, type TreeZone } from '../lib/dns3d';
+  import { CONTROL_ROOM, lineIcons } from '../lib/controlRoom';
   import { mx, spf, dmarc, dkim, mtaSts, tlsRpt, bimi, ptrCheck, type Finding, type SpfNode } from '../lib/dnsMail';
 
   const root = document.getElementById('dns')!;
@@ -90,10 +100,10 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   const btn = 'border border-terminal-green/50 text-terminal-green hover:bg-terminal-green/10 rounded px-3 py-1 font-mono text-sm transition-colors disabled:opacity-40';
   const field = 'bg-transparent border border-terminal-green/30 rounded px-2 py-1 text-terminal-green font-mono text-sm focus:outline-none focus:border-terminal-green';
   const table = (head: string[], rows: string[][], cls = '') => `<div class="overflow-x-auto ${cls}"><table class="w-full text-xs border-collapse"><thead><tr>${head.map((x) => `<th class="text-left text-terminal-yellow font-normal border-b border-terminal-green/20 px-2 py-1 whitespace-nowrap">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr class="border-b border-terminal-green/10 align-top">${r.map((c) => `<td class="px-2 py-1">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const STATUS_CLS: Record<Status, string> = { secure: 'text-terminal-green', insecure: 'text-terminal-yellow', bogus: 'text-terminal-red', indeterminate: 'text-terminal-gray' };
+  const STATUS_CLS: Record<Status, string> = { secure: 'text-terminal-green s-ok', insecure: 'text-terminal-yellow', bogus: 'text-terminal-red', indeterminate: 'text-terminal-gray' };
   const badge = (s: Status) => `<span class="${STATUS_CLS[s]} font-bold">${s === 'secure' ? '🔒' : s === 'bogus' ? '⛔' : s === 'insecure' ? '🔓' : '?'} ${esc(S.statuses[s])}</span>`;
   const SEV_ICON = { crit: '⛔', warn: '⚠', info: 'ℹ', ok: '✔' } as const;
-  const SEV_CLS = { crit: 'text-terminal-red', warn: 'text-terminal-yellow', info: 'text-terminal-cyan', ok: 'text-terminal-green' } as const;
+  const SEV_CLS = { crit: 'text-terminal-red', warn: 'text-terminal-yellow', info: 'text-terminal-cyan', ok: 'text-terminal-green s-ok' } as const;
   const dur = (s: number) => s >= 86400 ? `${+(s / 86400).toFixed(1)} d` : s >= 3600 ? `${+(s / 3600).toFixed(1)} h` : s >= 60 ? `${+(s / 60).toFixed(1)} min` : `${s} s`;
   const date = (t: number) => new Date(t * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
   function findings(list: Finding[]): string {
@@ -102,6 +112,42 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
       return `<li><details class="group"><summary class="cursor-pointer ${SEV_CLS[f.sev]} list-none"><span class="inline-block w-5">${SEV_ICON[f.sev]}</span>${esc(t.title)} <span class="text-terminal-dim text-xs group-open:hidden">· ${esc(S.why)}</span></summary><p class="text-terminal-white/80 text-xs ml-5 mt-1 mb-2 max-w-3xl">${esc(t.why)}</p></details></li>`;
     }).join('')}</ul>`;
   }
+
+  // ── control-room look: the findings by what they ask for, and the name as a path from the root ──
+  const W = {
+    fr: { sev: { crit: 'À corriger', warn: 'À améliorer', info: 'Bon à savoir', ok: 'En ordre' }, root: 'la racine', tld: 'l’extension', dom: 'le domaine', host: 'un nom de la zone', nx: 'Ce nom n’existe pas', none: 'inexistant' },
+    en: { sev: { crit: 'To fix', warn: 'To improve', info: 'Good to know', ok: 'In order' }, root: 'the root', tld: 'the extension', dom: 'the domain', host: 'a name in the zone', nx: 'This name does not exist', none: 'does not exist' },
+    es: { sev: { crit: 'Por corregir', warn: 'Por mejorar', info: 'Conviene saberlo', ok: 'En orden' }, root: 'la raíz', tld: 'la extensión', dom: 'el dominio', host: 'un nombre de la zona', nx: 'Este nombre no existe', none: 'inexistente' },
+  }[lang];
+  const SEVS = ['crit', 'warn', 'info', 'ok'] as const;
+  function report(h: Health): string {
+    const n = (s: Finding['sev']) => h.findings.filter((f) => f.sev === s).length;
+    const mark = h.score >= 85 && !n('crit') ? 'ok' : h.score >= 60 ? 'warn' : 'crit';
+    return `<div class="dn-score sev-${mark}">
+      <svg viewBox="0 0 120 66" width="168" height="92" aria-hidden="true"><path d="M8 60a52 52 0 0 1 104 0" pathLength="100"/><path class="on" d="M8 60a52 52 0 0 1 104 0" pathLength="100" stroke-dasharray="${h.score} 100"/></svg>
+      <p class="dn-mark"><b>${h.score}</b><span>/100</span></p>
+      <div class="dn-sum"><p class="dn-apex">${esc(h.apex)}</p>
+        <p class="dn-counts">${SEVS.filter((s) => n(s)).map((s) => `<span class="sev-${s}"><b>${n(s)}</b> ${esc(W.sev[s].toLowerCase())}</span>`).join('')}</p>
+        ${h.dnssec ? `<p>DNSSEC ${badge(h.dnssec.status)}</p>` : ''}</div></div>
+      ${SEVS.filter((s) => n(s)).map((s) => `<section class="dn-group sev-${s}">${h2(W.sev[s])}${findings(h.findings.filter((f) => f.sev === s))}</section>`).join('')}`;
+  }
+  let zones: Validation['chain'] = [];
+  let missing = ''; // the name the resolver said does not exist
+  function paintPath(name: string) {
+    const el = $('dns-path');
+    const labels = name.replace(/\.$/, '').split('.').filter(Boolean);
+    el.hidden = !CONTROL_ROOM || labels.length < 2 || labels.length > 8 || /\.arpa\.?$/.test(name);
+    if (el.hidden) return;
+    // co.uk, com.au… count as the extension
+    const ext = labels.length > 2 && labels[labels.length - 1].length === 2 && /^(co|com|net|org|gov|gouv|ac|edu)$/.test(labels[labels.length - 2]) ? 2 : 1;
+    const steps = [['.', W.root], ...labels.map((_, i) => [labels.slice(labels.length - 1 - i).join('.'), i < ext ? W.tld : i === ext ? W.dom : W.host])];
+    el.innerHTML = steps.map(([n, what]) => {
+      if (missing && sameName(missing, n)) return `<li data-st="bogus"><b>${esc(n)}</b><span>${esc(W.none)}</span></li>`;
+      const z = zones.find((x) => sameName(x.zone, n));
+      return `<li${z ? ` data-st="${z.status}"` : ''}><b>${esc(n)}</b><span>${z ? esc(S.statuses[z.status]) : esc(what)}</span></li>`;
+    }).join('');
+  }
+  lineIcons(root);
 
   // ── state ──
   type Tab = keyof typeof S.tabs;
@@ -169,6 +215,9 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     view3d = null;
     $('dns-error').hidden = true;
     $('dns-tabs').hidden = false;
+    $('dns-work').classList.add('lk-app');
+    zones = []; missing = '';
+    paintPath(current.name);
     for (const t of TABS) panel(t).innerHTML = '';
     setTab(current.tab);
   }
@@ -201,6 +250,8 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const sels = (sessionStorage.getItem('dns-selectors') ?? '').split(',').filter(Boolean);
     healthResult ??= health(current.name, sels, (w) => { if (id === runId) { done.push(w); progress(); } });
     const h = await healthResult;
+    if (h.dnssec && id === runId) { zones = h.dnssec.chain; paintPath(current.name); }
+    if (CONTROL_ROOM) { guard(report(h)); return; }
     const counts = { crit: 0, warn: 0, info: 0, ok: 0 };
     for (const f of h.findings) counts[f.sev]++;
     const col = h.score >= 85 ? 'text-terminal-green' : h.score >= 60 ? 'text-terminal-yellow' : 'text-terminal-red';
@@ -235,7 +286,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
       const t = current.ip ? 12 : typeNumber(current.type)!;
       const a = await ask(name, t, { do: true });
       const f = a.msg.flags;
-      const head = `<p class="text-xs text-terminal-dim mb-2">${esc(a.via)} · ${esc(rcodeName(f.rcode))} · ${a.rtt} ms${f.ad ? ' · <span class="text-terminal-green">AD 🔒</span>' : ''}${a.msg.edns?.ede.length ? ` · <span class="text-terminal-yellow">${esc(S.ede)} ${a.msg.edns.ede.map((e) => `${e.code} ${EDE[e.code] ?? ''} ${e.text}`).join(', ')}</span>` : ''}</p>`;
+      const head = `<p class="text-xs text-terminal-dim mb-2">${esc(a.via)} · ${esc(rcodeName(f.rcode))} · ${a.rtt} ms${f.ad ? ' · <span class="text-terminal-green s-ok">AD 🔒</span>' : ''}${a.msg.edns?.ede.length ? ` · <span class="text-terminal-yellow">${esc(S.ede)} ${a.msg.edns.ede.map((e) => `${e.code} ${EDE[e.code] ?? ''} ${e.text}`).join(', ')}</span>` : ''}</p>`;
       const rows = a.msg.answer.length ? table([S.name, S.ttl, S.type, S.value], rrRows(a.msg.answer)) : `<p class="text-terminal-yellow">${esc(f.rcode === 3 ? 'NXDOMAIN' : S.none)}</p>`;
       guard(`${head}${rows}<details class="mt-4"><summary class="cursor-pointer text-terminal-dim text-xs">${esc(S.raw)}</summary><pre class="text-xs text-terminal-white/90 bg-black/30 border border-terminal-green/10 rounded p-3 overflow-x-auto mt-2">${esc(digOutput(a, name, t))}</pre></details>`);
       return;
@@ -257,7 +308,8 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const srv = (await Promise.all(SRV_NAMES.map((s) => ask(`${s}.${name}`, 33).then((a) => finalRRs(a.msg, `${s}.${name}`, 33)).catch(() => [] as RR[])))).flat();
     rrs.push(...srv);
     const head = `<p class="text-xs text-terminal-dim mb-2">${esc(getPrimary().name)} · ${rrs.length} RR</p>`;
-    guard(head + (rrs.length ? table([S.name, S.ttl, S.type, S.value], rrRows(rrs)) : `<p class="text-terminal-yellow">${nx ? 'NXDOMAIN' : esc(S.none)}</p>`));
+    if (nx && !rrs.length && CONTROL_ROOM) { missing = name; paintPath(name); }
+    guard(head + (rrs.length ? table([S.name, S.ttl, S.type, S.value], rrRows(rrs)) : `<p class="text-terminal-yellow">${nx ? (CONTROL_ROOM ? `${esc(W.nx)} (NXDOMAIN).` : 'NXDOMAIN') : esc(S.none)}</p>`));
   }
 
   // ── propagation ──
@@ -311,16 +363,16 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
         const diff = c.ok && key(c) !== major;
         return [
           `<span class="text-terminal-white">${esc(c.res.name)}</span><br><span class="text-terminal-dim">${esc(c.res.ip)}${c.res.filter ? ` · ${esc(S.filterNote)}` : ''}</span>`,
-          c.ok ? `<span class="${c.rcode === 'NOERROR' ? 'text-terminal-green' : 'text-terminal-red'}">${esc(c.rcode)}</span>${c.ede ? `<br><span class="text-terminal-yellow">EDE ${esc(c.ede)}</span>` : ''}` : `<span class="text-terminal-red">${esc(c.error)}</span>`,
+          c.ok ? `<span class="${c.rcode === 'NOERROR' ? 'text-terminal-green s-ok' : 'text-terminal-red'}">${esc(c.rcode)}</span>${c.ede ? `<br><span class="text-terminal-yellow">EDE ${esc(c.ede)}</span>` : ''}` : `<span class="text-terminal-red">${esc(c.error)}</span>`,
           `<span class="${diff ? 'text-terminal-yellow' : 'text-terminal-cyan'} break-all">${c.values.length ? c.values.map(esc).join('<br>') : c.ok ? `<span class="text-terminal-dim">${esc(S.nodata)}</span>` : ''}</span>`,
           c.ttl !== undefined ? `<span title="${esc(dur(c.ttl))}">${c.ttl}</span>` : '',
           c.rtt !== undefined ? `${c.rtt} ms` : '',
-          c.ok ? (c.res.id.startsWith('auth-') ? (c.ad ? 'AA' : '') : c.ad ? '<span class="text-terminal-green">AD</span>' : '') : '',
+          c.ok ? (c.res.id.startsWith('auth-') ? (c.ad ? 'AA' : '') : c.ad ? '<span class="text-terminal-green s-ok">AD</span>' : '') : '',
           esc(c.proto ?? ''),
         ];
       });
       for (const r of off) trs.push([`<span class="text-terminal-gray">${esc(r.name)}</span><br><span class="text-terminal-dim">${esc(r.ip)}</span>`, `<span class="text-terminal-gray" title="${esc(S.noCors)}">⚙ ${esc(S.needBridge)}</span>`, `<span class="text-terminal-dim text-[11px]">${esc(S.noCors)}</span>`, '', '', '', '']);
-      out.innerHTML = `<p class="${same ? 'text-terminal-green' : 'text-terminal-yellow'} mb-2">${same ? '✔' : '⚠'} ${esc(same ? S.consistent : S.differs)}</p>
+      out.innerHTML = `<p class="${same ? 'text-terminal-green s-ok' : 'text-terminal-yellow'} mb-2">${same ? '✔' : '⚠'} ${esc(same ? S.consistent : S.differs)}</p>
         ${table([S.resolver, S.status, S.answer, 'TTL', S.rtt, 'AD/AA', ''], trs)}
         <p class="text-terminal-dim text-xs mt-2">${esc(S.geoNote)}</p>`;
     };
@@ -354,7 +406,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const t = current.ip ? 12 : current.type !== 'ALL' ? typeNumber(current.type)! : 1;
     const traceBlock = b
       ? `${h2(S.trace)}<button id="dns-trace" type="button" class="${btn}">▶ ${esc(S.traceRun)} (${esc(name)} ${typeName(t)})</button><pre id="dns-trace-out" class="text-xs text-terminal-white/90 bg-black/30 border border-terminal-green/10 rounded p-3 overflow-x-auto mt-2" hidden></pre><div id="dns-auth"></div>`
-      : `<p class="text-terminal-dim text-xs border border-terminal-yellow/30 rounded p-2 mb-3">⚙ ${esc(S.traceNeeds)}</p>`;
+      : `<p class="dn-note text-terminal-dim text-xs border border-terminal-yellow/30 rounded p-2 mb-3">⚙ ${esc(S.traceNeeds)}</p>`;
     guard(`${traceBlock}${h2(S.tabs.delegation)}<div id="dns-deleg">${spinner}</div>`);
     if (b) {
       $('dns-trace').addEventListener('click', async () => {
@@ -369,7 +421,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
           const auth = await authServers(zone.zone, zone.ns);
           const serials = new Set(auth.map((a) => a.serial).filter((x) => x !== undefined));
           $('dns-auth').innerHTML = h2(`${S.authTitle} — ${zone.zone}`) + table([S.servers, 'IP', S.status, S.serial, S.aa, S.recursion, 'NSID', S.rtt], auth.map((a) => [
-            esc(a.ns), esc(a.ip), a.ok ? '<span class="text-terminal-green">✔</span>' : `<span class="text-terminal-red">✗ ${esc(a.error)}</span>`,
+            esc(a.ns), esc(a.ip), a.ok ? '<span class="text-terminal-green s-ok">✔</span>' : `<span class="text-terminal-red">✗ ${esc(a.error)}</span>`,
             `<span class="${serials.size > 1 ? 'text-terminal-yellow' : ''}">${a.serial ?? ''}</span>`, a.aa ? 'AA' : '—', a.recursive ? '<span class="text-terminal-yellow">⚠ open</span>' : '—', esc(a.nsid ?? ''), a.rtt !== undefined ? `${a.rtt} ms` : '',
           ]));
         }
@@ -377,7 +429,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     }
     const zones = await delegation(name);
     if (id !== runId) return;
-    $('dns-deleg').innerHTML = zones.map((z) => `<div class="border border-terminal-green/20 rounded p-3 mb-2">
+    $('dns-deleg').innerHTML = zones.map((z) => `<div class="dn-zone border border-terminal-green/20 rounded p-3 mb-2">
       <div class="flex flex-wrap gap-x-4 items-baseline"><span class="text-terminal-green font-bold">${esc(z.zone)}</span>
       <span class="text-terminal-dim text-xs">NS TTL ${esc(dur(z.nsTtl))}${z.soa ? ` · SOA ${z.soa.data.serial}` : ''} · ${esc(S.ds)} ${z.ds.length} · ${esc(S.keys)} ${z.dnskeys}</span></div>
       <ul class="text-xs mt-1">${z.ns.map((n) => `<li><span class="text-terminal-cyan">${esc(n.name)}</span> <span class="text-terminal-dim">${esc(n.ips.join(' '))}</span></li>`).join('')}</ul>
@@ -432,28 +484,30 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
 
   // ── DNSSEC ──
   function sigText(s: { keyTag: number; algorithm: number; ok: boolean; reason?: string; expiration: number; covered: string }) {
-    return `<span class="${s.ok ? 'text-terminal-green' : 'text-terminal-red'}">${s.ok ? '✔' : '✗'} RRSIG ${esc(s.covered)} · ${esc(S.keyTag)} ${s.keyTag} · ${esc(ALGORITHMS[s.algorithm] ?? s.algorithm)} · ${esc(S.validUntil)} ${esc(date(s.expiration))}${s.reason ? ` · ${esc(problemText(lang, s.reason))}` : ''}</span>`;
+    return `<span class="${s.ok ? 'text-terminal-green s-ok' : 'text-terminal-red'}">${s.ok ? '✔' : '✗'} RRSIG ${esc(s.covered)} · ${esc(S.keyTag)} ${s.keyTag} · ${esc(ALGORITHMS[s.algorithm] ?? s.algorithm)} · ${esc(S.validUntil)} ${esc(date(s.expiration))}${s.reason ? ` · ${esc(problemText(lang, s.reason))}` : ''}</span>`;
   }
   async function renderDnssec(guard: (h: string) => void) {
     const t = current.ip ? 12 : current.type !== 'ALL' ? typeNumber(current.type)! : 1;
+    const asked = runId;
     const v: Validation = await validate(current.name, t);
+    if (asked === runId) { zones = v.chain; paintPath(current.name); }
     await new Promise((r) => setTimeout(r, 300)); // the resolver's AD bit, asked in parallel
-    const chain = v.chain.map((z) => `<div class="border border-terminal-green/20 rounded p-3 mb-2">
+    const chain = v.chain.map((z) => `<div class="dn-zone border border-terminal-green/20 rounded p-3 mb-2">
       <div class="flex flex-wrap gap-x-4 items-baseline"><span class="text-terminal-white font-bold">${esc(z.zone)}</span> ${badge(z.status)}
       ${z.noDsProof ? `<span class="text-terminal-dim text-xs">${esc(S.noDsProof[z.noDsProof])}</span>` : ''}
       ${z.problems.length ? `<span class="text-terminal-red text-xs">${z.problems.map((x) => esc(problemText(lang, x))).join(', ')}</span>` : ''}</div>
-      ${z.ds.length ? `<ul class="text-xs mt-1">${z.ds.map((d) => `<li class="${d.matched ? 'text-terminal-green' : 'text-terminal-dim'}">${d.matched ? '✔' : '·'} DS ${d.keyTag} ${esc(ALGORITHMS[d.algorithm] ?? d.algorithm)} ${esc(DIGESTS[d.digestType] ?? d.digestType)} <span class="break-all">${esc(d.digest.slice(0, 24))}…</span>${d.anchor ? ` · ${esc(S.anchor)}` : ''}</li>`).join('')}</ul>` : ''}
+      ${z.ds.length ? `<ul class="text-xs mt-1">${z.ds.map((d) => `<li class="${d.matched ? 'text-terminal-green s-ok' : 'text-terminal-dim'}">${d.matched ? '✔' : '·'} DS ${d.keyTag} ${esc(ALGORITHMS[d.algorithm] ?? d.algorithm)} ${esc(DIGESTS[d.digestType] ?? d.digestType)} <span class="break-all">${esc(d.digest.slice(0, 24))}…</span>${d.anchor ? ` · ${esc(S.anchor)}` : ''}</li>`).join('')}</ul>` : ''}
       ${z.dsSigs.length ? `<ul class="text-xs">${z.dsSigs.map((s) => `<li>${sigText(s)}</li>`).join('')}</ul>` : ''}
-      ${z.keys.length ? `<ul class="text-xs mt-1">${z.keys.map((k) => `<li class="text-terminal-cyan">🔑 DNSKEY ${k.keyTag} · ${k.ksk ? S.ksk : S.zsk} · ${esc(ALGORITHMS[k.algorithm] ?? k.algorithm)} · ${k.bits} ${esc(S.bits)}${k.dsMatch ? ` · <span class="text-terminal-green">${esc(S.dsMatch)}</span>` : ''}${k.signsKeys ? ` · ${esc(S.signsKeys)}` : ''}${k.revoked ? ' · REVOKED' : ''}</li>`).join('')}</ul>` : ''}
+      ${z.keys.length ? `<ul class="text-xs mt-1">${z.keys.map((k) => `<li class="text-terminal-cyan">🔑 DNSKEY ${k.keyTag} · ${k.ksk ? S.ksk : S.zsk} · ${esc(ALGORITHMS[k.algorithm] ?? k.algorithm)} · ${k.bits} ${esc(S.bits)}${k.dsMatch ? ` · <span class="text-terminal-green s-ok">${esc(S.dsMatch)}</span>` : ''}${k.signsKeys ? ` · ${esc(S.signsKeys)}` : ''}${k.revoked ? ' · REVOKED' : ''}</li>`).join('')}</ul>` : ''}
       ${z.keySigs.length ? `<ul class="text-xs">${z.keySigs.map((s) => `<li>${sigText(s)}</li>`).join('')}</ul>` : ''}
       ${z.nsec3 ? `<div class="text-[11px] text-terminal-dim">NSEC3 iterations ${z.nsec3.iterations} · salt ${esc(z.nsec3.salt)}${z.nsec3.optOut ? ' · opt-out' : ''}</div>` : ''}
     </div>`).join('<div class="text-terminal-dim text-center leading-none">↓</div>');
     const sets = v.rrsets.map((r) => `<div class="border border-terminal-green/20 rounded p-3 mb-2"><div><span class="text-terminal-white">${esc(r.name)} ${esc(typeName(r.type))}</span> ${badge(r.status)}</div>
       <ul class="text-xs">${r.rrs.map((x) => `<li class="text-terminal-cyan break-all">${esc(x.text.slice(0, 200))}</li>`).join('')}</ul>
       <ul class="text-xs">${r.sigs.map((s) => `<li>${sigText(s)}</li>`).join('')}</ul></div>`).join('');
-    const denial = v.denial ? `<div class="border border-terminal-green/20 rounded p-3 mb-2 text-xs"><span class="text-terminal-white">${esc(rcodeName(v.rcode))} · ${v.denial.kind.toUpperCase()}</span> <span class="${v.denial.covers && v.denial.sigsOk ? 'text-terminal-green' : 'text-terminal-red'}">${v.denial.covers && v.denial.sigsOk ? '✔' : '✗'}</span><div class="text-terminal-dim break-all">${esc(v.denial.detail)}</div></div>` : '';
+    const denial = v.denial ? `<div class="border border-terminal-green/20 rounded p-3 mb-2 text-xs"><span class="text-terminal-white">${esc(rcodeName(v.rcode))} · ${v.denial.kind.toUpperCase()}</span> <span class="${v.denial.covers && v.denial.sigsOk ? 'text-terminal-green s-ok' : 'text-terminal-red'}">${v.denial.covers && v.denial.sigsOk ? '✔' : '✗'}</span><div class="text-terminal-dim break-all">${esc(v.denial.detail)}</div></div>` : '';
     guard(`<div class="flex flex-wrap gap-6 items-baseline mb-3"><div class="text-2xl">${badge(v.status)}</div>
-      <div class="text-xs text-terminal-dim">${esc(current.name)} ${esc(typeName(t))} · ${esc(S.resolverAd)}: ${v.resolverAd ? '<span class="text-terminal-green">AD ✔</span>' : '—'}</div></div>
+      <div class="text-xs text-terminal-dim">${esc(current.name)} ${esc(typeName(t))} · ${esc(S.resolverAd)}: ${v.resolverAd ? '<span class="text-terminal-green s-ok">AD ✔</span>' : '—'}</div></div>
       ${v.problems.length ? `<p class="text-terminal-red text-xs mb-2">${v.problems.map((x) => esc(problemText(lang, x))).join(' · ')}</p>` : ''}
       ${h2(S.chain)}${chain}${sets || denial ? h2(S.answer) : ''}${sets}${denial}`);
   }
@@ -463,7 +517,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const pad = depth ? 'ml-5 border-l border-terminal-green/20 pl-3' : '';
     if (!n.record) return `<div class="${pad} text-terminal-red text-xs">${esc(n.domain)} — ${esc(n.error ?? 'no SPF')}</div>`;
     return `<div class="${pad} text-xs mt-1"><div><span class="text-terminal-white">${esc(n.domain)}</span> <span class="text-terminal-dim break-all">${esc(n.record)}</span></div>
-      <ul>${n.terms.map((t) => `<li><span class="${t.qualifier === '-' ? 'text-terminal-green' : t.qualifier === '+' && t.mech === 'all' ? 'text-terminal-red' : 'text-terminal-cyan'}">${esc(t.raw)}</span>${t.lookups ? ` <span class="text-terminal-yellow">+${t.lookups}</span>` : ''}${t.voids ? ` <span class="text-terminal-red">${esc(S.voids)}</span>` : ''}${t.note ? ` <span class="text-terminal-red">${esc(t.note)}</span>` : ''}${t.child ? spfTree(t.child, depth + 1) : ''}</li>`).join('')}</ul></div>`;
+      <ul>${n.terms.map((t) => `<li><span class="${t.qualifier === '-' ? 'text-terminal-green s-ok' : t.qualifier === '+' && t.mech === 'all' ? 'text-terminal-red' : 'text-terminal-cyan'}">${esc(t.raw)}</span>${t.lookups ? ` <span class="text-terminal-yellow">+${t.lookups}</span>` : ''}${t.voids ? ` <span class="text-terminal-red">${esc(S.voids)}</span>` : ''}${t.note ? ` <span class="text-terminal-red">${esc(t.note)}</span>` : ''}${t.child ? spfTree(t.child, depth + 1) : ''}</li>`).join('')}</ul></div>`;
   }
   async function renderMail(p: HTMLElement, id: number) {
     const z = await zoneOf(current.name);
@@ -482,7 +536,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const [sts, tr, bi] = await Promise.all([mtaSts(d, m.report.hosts.map((h) => h.host)), tlsRpt(d), bimi(d, dm.report.record ? dm.report.tags : null)]);
     if (id !== runId) return;
     const sec = (title: string, body: string, f: Finding[]) => `${h2(title)}${f.length ? `<div class="mb-2">${findings(f)}</div>` : ''}${body}`;
-    const mxRows = m.report.hosts.map((h) => [String(h.pref), `<span class="text-terminal-cyan">${esc(h.host)}</span>${h.cname ? ` <span class="text-terminal-yellow">CNAME → ${esc(h.cname)}</span>` : ''}`, esc(h.ips.join(' ')), h.ptr.map((x) => `${esc(x.ip)} → ${x.names.length ? esc(x.names.join(' ')) : '<span class="text-terminal-red">—</span>'} ${x.fcrdns ? '<span class="text-terminal-green">✔</span>' : ''}`).join('<br>')]);
+    const mxRows = m.report.hosts.map((h) => [String(h.pref), `<span class="text-terminal-cyan">${esc(h.host)}</span>${h.cname ? ` <span class="text-terminal-yellow">CNAME → ${esc(h.cname)}</span>` : ''}`, esc(h.ips.join(' ')), h.ptr.map((x) => `${esc(x.ip)} → ${x.names.length ? esc(x.names.join(' ')) : '<span class="text-terminal-red">—</span>'} ${x.fcrdns ? '<span class="text-terminal-green s-ok">✔</span>' : ''}`).join('<br>')]);
     const kv = (o: Record<string, string>) => table(['tag', S.value], Object.entries(o).map(([k, v]) => [`<span class="text-terminal-yellow">${esc(k)}</span>`, `<span class="text-terminal-cyan break-all">${esc(v)}</span>`]));
     $('dns-mail-out').innerHTML = `<p class="text-terminal-dim text-xs">${esc(d)}</p>`
       + sec('MX', mxRows.length ? table(['pref', 'MX', 'IP', `${S.ptr} (${S.fcrdns})`], mxRows) : '', m.findings)
@@ -514,14 +568,14 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const uniq = [...new Set(ips)].slice(0, 16);
     const ptrs = await Promise.all(uniq.map((ip) => ptrCheck(ip)));
     guard(`<form id="dns-rev-form" class="flex flex-wrap items-end gap-2 mb-3"><label class="flex flex-col gap-1 text-terminal-dim text-xs">${esc(S.ip)}<input id="dns-rev-ip" class="${field}" placeholder="2001:db8::1" spellcheck="false" /></label><button class="${btn}" type="submit">${esc(S.lookup)}</button></form>
-      <div id="dns-rev-one"></div>${h2(S.reverseTitle)}${table([S.ip, S.name, S.ptr, S.fcrdns], ptrs.map((x) => [esc(x.ip), `<span class="text-terminal-dim text-[11px]">${esc(reverseName(x.ip))}</span>`, x.names.length ? `<span class="text-terminal-cyan">${esc(x.names.join(' '))}</span>` : '<span class="text-terminal-red">—</span>', x.fcrdns ? '<span class="text-terminal-green">✔</span>' : '<span class="text-terminal-yellow">✗</span>']))}
+      <div id="dns-rev-one"></div>${h2(S.reverseTitle)}${table([S.ip, S.name, S.ptr, S.fcrdns], ptrs.map((x) => [esc(x.ip), `<span class="text-terminal-dim text-[11px]">${esc(reverseName(x.ip))}</span>`, x.names.length ? `<span class="text-terminal-cyan">${esc(x.names.join(' '))}</span>` : '<span class="text-terminal-red">—</span>', x.fcrdns ? '<span class="text-terminal-green s-ok">✔</span>' : '<span class="text-terminal-yellow">✗</span>']))}
       ${ttlRows.length ? h2(S.ttlTitle) + table([S.type, 'TTL (s)', '', 'RR'], ttlRows) : ''}`);
     $('dns-rev-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const ip = $<HTMLInputElement>('dns-rev-ip').value.trim();
       if (!isIp(ip)) return;
       const x = await ptrCheck(ip);
-      $('dns-rev-one').innerHTML = `<p class="text-xs">${esc(ip)} → ${x.names.length ? `<span class="text-terminal-cyan">${esc(x.names.join(' '))}</span>` : '<span class="text-terminal-red">—</span>'} ${x.fcrdns ? `<span class="text-terminal-green">✔ ${esc(S.fcrdns)}</span>` : ''}</p>`;
+      $('dns-rev-one').innerHTML = `<p class="text-xs">${esc(ip)} → ${x.names.length ? `<span class="text-terminal-cyan">${esc(x.names.join(' '))}</span>` : '<span class="text-terminal-red">—</span>'} ${x.fcrdns ? `<span class="text-terminal-green s-ok">✔ ${esc(S.fcrdns)}</span>` : ''}</p>`;
     });
     void p;
   }
@@ -537,7 +591,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
       $('dns-bridge-off').hidden = true;
       $('dns-bridge-on').hidden = false;
       $('dns-bridge-info').textContent = `${b.base} · v${b.info?.version} · IPv6 ${b.info?.ipv6 ? '✔' : '✗'} · ${S.system}: ${b.info?.resolvers.join(', ') || '—'}`;
-      $('dns-bridge-state').innerHTML = `<span class="text-terminal-green">· ⚙ ${esc(S.connected)}</span>`;
+      $('dns-bridge-state').innerHTML = `<span class="text-terminal-green s-ok">· ⚙ ${esc(S.connected)}</span>`;
       fillResolvers();
       if (current.q) run(true);
     } catch (e) {
@@ -564,6 +618,11 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
 
   // ── start ──
   fillResolvers();
+  if (CONTROL_ROOM) {
+    const typed = () => { if (!current.q) paintPath($<HTMLInputElement>('dns-q').value.trim().replace(/^[a-z]+:\/\//i, '').replace(/[/?#].*$/, '') || 'www.duvoux.net'); };
+    $('dns-q').addEventListener('input', typed);
+    typed();
+  }
   const params = new URLSearchParams(location.search);
   const t0 = params.get('tab') as Tab | null;
   if (t0 && TABS.includes(t0)) current.tab = t0;

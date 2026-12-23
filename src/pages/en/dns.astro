@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import DnsExplorer from '../../components/DnsExplorer.astro';
+import ToolIntro from '../../components/ToolIntro.astro';
 ---
 
 <Layout lang="en" title="DNS checker" description="In-browser DNS checker: every record type, resolver comparison (propagation), delegation and trace from the root, DNSSEC validation, SPF, DKIM, DMARC, MTA-STS, BIMI, reverse DNS and a domain health report.">
@@ -12,8 +13,8 @@ import DnsExplorer from '../../components/DnsExplorer.astro';
         <a href="/es/dns" class="text-xs border border-terminal-yellow/50 text-terminal-yellow hover:bg-terminal-yellow/10 px-3 py-1 rounded">Español</a>
       </div>
     </div>
-    <h1 class="text-3xl text-terminal-green font-bold mb-2">DNS checker</h1>
-    <p class="text-terminal-dim text-sm mb-6">Every record of a domain, compared from one resolver to another, the delegation chain from the root, DNSSEC checked in your browser, mail (SPF and its lookups, DKIM, DMARC, MTA-STS, BIMI), reverse DNS and a health report that explains each problem.</p>
+    <ToolIntro lang="en" title="DNS checker" lead="Type a domain: its records, its delegation, DNSSEC, its mail, and what needs fixing."
+      text={`Every record of a domain, compared from one resolver to another, the delegation chain from the root, DNSSEC checked in your browser, mail (SPF and its lookups, DKIM, DMARC, MTA-STS, BIMI), reverse DNS and a health report that explains each problem.`} />
     <DnsExplorer lang="en" />
   </main>
 </Layout>

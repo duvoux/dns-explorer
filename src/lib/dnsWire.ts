@@ -411,7 +411,7 @@ function readRdata(r: Reader, type: number, len: number): { data: Record<string,
 }
 /** RRSIG time "YYYYMMDDHHmmSS" */
 export function sigTime(t: number): string {
-  return new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  return new Date(t * 1000).toISOString().replace(/\D/g, '').slice(0, 14);
 }
 
 export function parseMsg(buf: Uint8Array): Msg {

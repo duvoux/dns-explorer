@@ -17,3 +17,7 @@ Third-party content:
 
 npm dependencies (Astro, Tailwind CSS, Babylon.js) and Rust crates (Tauri and its plugins) keep their own licenses; they are not
 copied into this repository.
+
+- Geist and Geist Mono (https://github.com/vercel/geist-font), the fonts of the built page and the desktop app,
+  from the npm packages @fontsource/geist and @fontsource/geist-mono: SIL Open Font License 1.1. They are not
+  copied into this repository.

@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import DnsExplorer from '../../components/DnsExplorer.astro';
+import ToolIntro from '../../components/ToolIntro.astro';
 ---
 
 <Layout lang="es" title="Verificador DNS" description="Verificador DNS en el navegador: todos los tipos de registro, comparación entre resolutores (propagación), delegación y traza desde la raíz, validación DNSSEC, SPF, DKIM, DMARC, MTA-STS, BIMI, DNS inverso e informe de salud del dominio.">
@@ -12,8 +13,8 @@ import DnsExplorer from '../../components/DnsExplorer.astro';
         <a href="/en/dns" class="text-xs border border-terminal-yellow/50 text-terminal-yellow hover:bg-terminal-yellow/10 px-3 py-1 rounded">English</a>
       </div>
     </div>
-    <h1 class="text-3xl text-terminal-green font-bold mb-2">Verificador DNS</h1>
-    <p class="text-terminal-dim text-sm mb-6">Todos los registros de un dominio, comparados de un resolutor a otro, la cadena de delegación desde la raíz, DNSSEC verificado en su navegador, el correo (SPF y sus consultas, DKIM, DMARC, MTA-STS, BIMI), el DNS inverso y un informe de salud que explica cada problema.</p>
+    <ToolIntro lang="es" title="Verificador DNS" lead="Escriba un dominio: sus registros, su delegación, DNSSEC, su correo y lo que hay que corregir."
+      text={`Todos los registros de un dominio, comparados de un resolutor a otro, la cadena de delegación desde la raíz, DNSSEC verificado en su navegador, el correo (SPF y sus consultas, DKIM, DMARC, MTA-STS, BIMI), el DNS inverso y un informe de salud que explica cada problema.`} />
     <DnsExplorer lang="es" />
   </main>
 </Layout>

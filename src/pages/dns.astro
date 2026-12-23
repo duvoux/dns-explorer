@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import DnsExplorer from '../components/DnsExplorer.astro';
+import ToolIntro from '../components/ToolIntro.astro';
 ---
 
 <Layout lang="fr" title="Vérificateur DNS" description="Vérificateur DNS dans le navigateur : tous les types d’enregistrement, comparaison entre résolveurs (propagation), délégation et trace depuis la racine, validation DNSSEC, SPF, DKIM, DMARC, MTA-STS, BIMI, reverse DNS et rapport de santé du domaine.">
@@ -12,8 +13,8 @@ import DnsExplorer from '../components/DnsExplorer.astro';
         <a href="/es/dns" class="text-xs border border-terminal-yellow/50 text-terminal-yellow hover:bg-terminal-yellow/10 px-3 py-1 rounded">Español</a>
       </div>
     </div>
-    <h1 class="text-3xl text-terminal-green font-bold mb-2">Vérificateur DNS</h1>
-    <p class="text-terminal-dim text-sm mb-6">Tous les enregistrements d’un domaine, comparés d’un résolveur à l’autre, la chaîne de délégation depuis la racine, DNSSEC vérifié dans votre navigateur, le courrier (SPF et ses requêtes, DKIM, DMARC, MTA-STS, BIMI), le reverse DNS et un rapport de santé qui explique chaque problème.</p>
+    <ToolIntro lang="fr" title="Vérificateur DNS" lead="Tapez un domaine : ses enregistrements, sa délégation, DNSSEC, son courrier, et ce qu’il faut corriger."
+      text={`Tous les enregistrements d’un domaine, comparés d’un résolveur à l’autre, la chaîne de délégation depuis la racine, DNSSEC vérifié dans votre navigateur, le courrier (SPF et ses requêtes, DKIM, DMARC, MTA-STS, BIMI), le reverse DNS et un rapport de santé qui explique chaque problème.`} />
     <DnsExplorer lang="fr" />
   </main>
 </Layout>

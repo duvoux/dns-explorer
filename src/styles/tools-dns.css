@@ -1,0 +1,136 @@
+/* /dns in the control room: the search is the page; the name stands under it as a path from the root, coloured by
+   DNSSEC once checked; then the views on the left and the answer on the right. */
+html.topic-theme[data-topic='tools'] main:has(#dns) { display: flex; flex-direction: column; max-width: 1120px; }
+html.topic-theme[data-topic='tools'] main:has(#dns) > .lk-more { order: 3; margin-top: 28px; }
+html.topic-theme[data-topic='tools'] main:has(#dns-work:not(.lk-app)) > h1 { margin-top: clamp(12px, 6vh, 64px); font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1; }
+html.topic-theme[data-topic='tools'] main:has(#dns-work.lk-app) { max-width: 1400px; }
+html.topic-theme[data-topic='tools'].explorer-full main:has(#dns) { max-width: none; }
+html.topic-theme[data-topic='tools'] #dns { width: 100%; }
+
+/* ── the search ── */
+html.topic-theme[data-topic='tools'] #dns .dn-form { display: grid; grid-template-columns: minmax(0, 1fr) 176px 190px auto; gap: 10px; margin: 18px 0 14px; }
+html.topic-theme[data-topic='tools'] #dns .dn-form label { min-width: 0; gap: 6px; color: var(--lk-soft); }
+html.topic-theme[data-topic='tools'] main #dns .dn-form :is(input, select, button) { width: 100%; min-height: 58px; }
+html.topic-theme[data-topic='tools'] main #dns .dn-form #dns-q { padding: 8px 18px; border-color: color-mix(in srgb, var(--lk-ink) 45%, transparent); background: var(--lk-deep); font-size: 1.375rem; font-weight: 500; letter-spacing: -0.01em; }
+html.topic-theme[data-topic='tools'] main #dns .dn-form .lk-primary { padding: 8px 28px; font-size: 1.0625rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-ex { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+html.topic-theme[data-topic='tools'] #dns .dn-ex a { margin: 0; padding: 4px 11px; border: 1px solid var(--lk-rule); border-radius: 7px; color: var(--lk-ink); text-decoration: none; }
+html.topic-theme[data-topic='tools'] #dns .dn-ex a:hover { background: var(--lk-mark); }
+html.topic-theme[data-topic='tools'] #dns .dn-priv { margin: 0; }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) :is(.dn-ex, .dn-priv) { display: none; }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-form { margin: 4px 0 14px; }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-form label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html.topic-theme[data-topic='tools'] main #dns:has(.lk-app) .dn-form :is(input, select, button) { min-height: 46px; }
+html.topic-theme[data-topic='tools'] main #dns:has(.lk-app) .dn-form #dns-q { font-size: 1.0625rem; }
+
+/* ── the path of the name ── */
+html.topic-theme[data-topic='tools'] #dns .dn-path { display: flex; margin: 44px 0 8px; overflow-x: auto; scrollbar-width: none; }
+html.topic-theme[data-topic='tools'] #dns .dn-path li { --st: var(--lk-soft); position: relative; flex: 1 0 auto; min-width: 118px; padding: 26px 22px 0 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-path li::before { content: ''; position: absolute; left: 14px; right: 0; top: 8px; border-top: 2px dashed var(--lk-rule); }
+html.topic-theme[data-topic='tools'] #dns .dn-path li:last-child { flex-grow: 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-path li:last-child::before { display: none; }
+html.topic-theme[data-topic='tools'] #dns .dn-path li::after { content: ''; position: absolute; left: 0; top: 2px; width: 14px; height: 14px; border: 3px solid var(--st); border-radius: 50%; background: var(--t-bg); }
+html.topic-theme[data-topic='tools'] #dns .dn-path li:last-child::after { border-color: var(--lk-main); background: var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns .dn-path li[data-st]::after { border-color: var(--st); background: var(--st); }
+html.topic-theme[data-topic='tools'] #dns .dn-path b { display: block; font-size: 1.125rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+html.topic-theme[data-topic='tools'] #dns .dn-path span { color: var(--lk-soft); font-size: 0.875rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-path [data-st='secure'] { --st: var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns .dn-path [data-st='insecure'] { --st: var(--t-yellow); }
+html.topic-theme[data-topic='tools'] #dns .dn-path [data-st='bogus'] { --st: var(--t-red); }
+html.topic-theme[data-topic='tools'] #dns .dn-path [data-st]:not([data-st='indeterminate']) span { color: var(--st); }
+html.topic-theme[data-topic='tools'] #dns .dn-path li:has(+ [data-st='secure'])::before { border-top: 2px solid var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path { margin: 0 0 20px; padding: 14px 18px 12px; border: 1px solid var(--lk-line); border-radius: 11px; background: var(--lk-panel); }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path li { padding-top: 22px; }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path li::after { background: var(--lk-panel); }
+html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path li[data-st]::after { background: var(--st); }
+
+/* ── the report ── */
+html.topic-theme[data-topic='tools'] #dns [data-panel] > h2:first-child,
+html.topic-theme[data-topic='tools'] #dns [data-panel] > div:first-child > h2:first-child { margin-top: 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-score { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 4px 30px; align-items: center; margin-bottom: 26px; }
+html.topic-theme[data-topic='tools'] #dns .dn-score svg:not(.cr-ico) { grid-column: 1; grid-row: 1; }
+html.topic-theme[data-topic='tools'] #dns .dn-score path { fill: none; stroke: var(--lk-line); stroke-width: 9; }
+html.topic-theme[data-topic='tools'] #dns .dn-score path.on { stroke: var(--sev); }
+html.topic-theme[data-topic='tools'] #dns .dn-score .cr-ico path { fill: none; stroke: currentColor; stroke-width: 1.7; }
+html.topic-theme[data-topic='tools'] #dns .dn-mark { grid-column: 1; grid-row: 1; align-self: end; margin: 0; text-align: center; line-height: 1; }
+html.topic-theme[data-topic='tools'] #dns .dn-mark b { font-size: 2.875rem; font-weight: 600; letter-spacing: -0.045em; }
+html.topic-theme[data-topic='tools'] #dns .dn-mark span { color: var(--lk-soft); }
+html.topic-theme[data-topic='tools'] #dns .dn-sum { display: grid; gap: 6px; font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-apex { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; overflow-wrap: anywhere; }
+html.topic-theme[data-topic='tools'] #dns .dn-counts { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--lk-soft); }
+html.topic-theme[data-topic='tools'] #dns .dn-counts b { color: var(--sev); font-weight: 600; }
+html.topic-theme[data-topic='tools'] #dns .sev-crit { --sev: var(--t-red); }
+html.topic-theme[data-topic='tools'] #dns .sev-warn { --sev: var(--t-yellow); }
+html.topic-theme[data-topic='tools'] #dns .sev-info { --sev: var(--t-cyan); }
+html.topic-theme[data-topic='tools'] #dns .sev-ok { --sev: var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns .dn-group { margin-bottom: 26px; }
+html.topic-theme[data-topic='tools'] #dns .dn-group h2 { margin: 0 0 8px; font-size: 1.125rem; }
+html.topic-theme[data-topic='tools'] #dns details.group { border-top: 1px solid var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns ul:has(> li > details.group) { border-bottom: 1px solid var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns ul:has(> li > details.group) > li { margin: 0; }
+html.topic-theme[data-topic='tools'] #dns details.group > summary { position: relative; min-height: 42px; padding: 9px 30px 9px 28px; color: var(--lk-ink); font-size: 0.9375rem; line-height: 1.5; }
+html.topic-theme[data-topic='tools'] #dns details.group > summary > span:first-child { position: absolute; left: 0; width: auto; font-size: 1.125rem; }
+html.topic-theme[data-topic='tools'] #dns details.group > summary.text-terminal-red > span:first-child { color: var(--t-red); }
+html.topic-theme[data-topic='tools'] #dns details.group > summary.text-terminal-yellow > span:first-child { color: var(--t-yellow); }
+html.topic-theme[data-topic='tools'] #dns details.group > summary.text-terminal-cyan > span:first-child { color: var(--t-cyan); }
+html.topic-theme[data-topic='tools'] #dns details.group > summary.s-ok > span:first-child { color: var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns details.group > summary > span:last-child { display: none; }
+html.topic-theme[data-topic='tools'] #dns details.group > summary::after { content: ''; position: absolute; right: 8px; top: 16px; width: 8px; height: 8px; border: solid var(--lk-soft); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform 0.15s; }
+html.topic-theme[data-topic='tools'] #dns details.group[open] > summary::after { transform: translateY(4px) rotate(225deg); }
+html.topic-theme[data-topic='tools'] #dns details.group > summary:hover { background: var(--lk-mark); }
+html.topic-theme[data-topic='tools'] #dns details.group > p { max-width: 68ch; margin: 0; padding: 0 0 14px 28px; color: var(--lk-soft); font-size: 0.9375rem; line-height: 1.6; }
+
+/* ── tables, zones, notes ── */
+html.topic-theme[data-topic='tools'] #dns [data-panel] .overflow-x-auto:has(> table) { border: 1px solid var(--lk-line); border-radius: 11px; background: var(--lk-panel); }
+html.topic-theme[data-topic='tools'] #dns [data-panel] tbody tr { cursor: default; border: 0; }
+html.topic-theme[data-topic='tools'] #dns [data-panel] tbody tr:last-child td { border-bottom: 0; }
+html.topic-theme[data-topic='tools'] #dns [data-panel] td .text-terminal-cyan,
+html.topic-theme[data-topic='tools'] #dns [data-panel] :is(pre, .dn-zone ul) { font-family: var(--lk-mono); font-size: 0.8125rem; }
+html.topic-theme[data-topic='tools'] #dns [data-panel] td .text-terminal-cyan { color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns [data-panel] td .text-terminal-white { font-weight: 500; }
+html.topic-theme[data-topic='tools'] #dns [data-panel] pre { background: var(--lk-deep); border-color: var(--lk-line); color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns .dn-zone { position: relative; margin: 0 0 22px; padding: 14px 18px; }
+html.topic-theme[data-topic='tools'] #dns .dn-zone + .dn-zone::before { content: ''; position: absolute; left: 26px; top: -23px; height: 22px; border-left: 2px solid var(--lk-rule); }
+html.topic-theme[data-topic='tools'] #dns .dn-zone + .text-terminal-dim.text-center { width: 0; height: 18px; margin: -20px 0 2px 26px; border-left: 2px solid var(--lk-rule); font-size: 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-zone > div:first-child > span:first-child { font-size: 1.0625rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-zone ul { overflow-wrap: anywhere; }
+html.topic-theme[data-topic='tools'] #dns .dn-zone .text-terminal-cyan { color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns .dn-note { padding: 12px 16px; border-color: var(--lk-line); font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-more, html.topic-theme[data-topic='tools'] #dns .cr-more { color: var(--lk-soft); }
+html.topic-theme[data-topic='tools'] #dns .cr-more > summary { padding: 6px 0; color: var(--t-blue); }
+html.topic-theme[data-topic='tools'] #dns .cr-more > :not(summary) { margin-top: 10px; }
+html.topic-theme[data-topic='tools'] #dns [data-legend] span { box-shadow: none !important; }
+html.topic-theme[data-topic='tools'] #dns [data-globe-wrap] { border-color: var(--lk-line); background: var(--lk-panel); }
+
+/* ── the local bridge, at the foot ── */
+html.topic-theme[data-topic='tools'] #dns #dns-bridge { margin-top: 36px; padding: 14px 20px; }
+html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) #dns-bridge { margin-top: 48px; }
+html.topic-theme[data-topic='tools'] #dns #dns-bridge > summary { color: var(--lk-ink); font-size: 1rem; font-weight: 500; }
+html.topic-theme[data-topic='tools'] #dns #dns-bridge > p { max-width: 74ch; }
+html.topic-theme[data-topic='tools'] #dns #dns-bridge code { padding: 2px 7px; border: 0; background: var(--lk-mark); color: var(--lk-ink); }
+
+@media (max-width: 900px) {
+  html.topic-theme[data-topic='tools'] #dns .dn-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  html.topic-theme[data-topic='tools'] #dns .dn-form :is(.dn-q, .lk-primary) { grid-column: 1 / -1; }
+  html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-form .lk-primary { grid-column: auto; padding: 8px 16px; font-size: 1rem; }
+}
+@media (max-width: 640px) {
+  html.topic-theme[data-topic='tools'] main #dns .dn-form :is(input, select, button) { min-height: 50px; }
+  html.topic-theme[data-topic='tools'] main #dns .dn-form #dns-q { font-size: 1.1875rem; }
+  html.topic-theme[data-topic='tools'] #dns .dn-ex a { min-height: 40px; display: inline-flex; align-items: center; }
+  /* the path stands up */
+  html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) .dn-path { flex-direction: column; margin-top: 30px; }
+  html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) .dn-path li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-height: 44px; padding: 0 0 0 28px; }
+  html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) .dn-path li::before { left: 6px; right: auto; top: 20px; bottom: -4px; border: 0; border-left: 2px dashed var(--lk-rule); }
+  html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) .dn-path li::after { top: 5px; }
+  html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path { padding: 12px 14px 10px; }
+  html.topic-theme[data-topic='tools'] #dns:has(.lk-app) .dn-path li { min-width: 92px; padding-right: 14px; }
+  html.topic-theme[data-topic='tools'] #dns .dn-path b { font-size: 1rem; }
+  html.topic-theme[data-topic='tools'] #dns .dn-score { grid-template-columns: 124px minmax(0, 1fr); gap: 4px 16px; }
+  html.topic-theme[data-topic='tools'] #dns .dn-score svg:not(.cr-ico) { width: 124px; height: auto; }
+  html.topic-theme[data-topic='tools'] #dns .dn-mark b { font-size: 2.125rem; }
+  html.topic-theme[data-topic='tools'] #dns .dn-counts { gap: 2px 14px; }
+}
+
+html.topic-theme[data-topic='tools'] #dns :is([class*='text-[11px]'], [class*='text-[10px]']) { font-size: 0.8125rem; }

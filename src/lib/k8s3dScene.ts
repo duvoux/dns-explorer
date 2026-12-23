@@ -33,6 +33,7 @@ import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
 import '@babylonjs/core/Layers/effectLayerSceneComponent';
 import '@babylonjs/core/Culling/ray';
 
+import { controlRoom, PAL3D as PAL } from './render3d';
 import { spin, spinControl } from './spin';
 import { attachEnvironment } from './envPicker';
 import { background, backgroundControl } from './viewBackground';
@@ -81,11 +82,7 @@ export interface Cluster3DScene {
   info(): string;
 }
 
-const PAL = {
-  ok: '#2bff88', warn: '#ffd23f', bad: '#ff3b4e', pending: '#ff9f1c', done: '#6b7280', term: '#9ca3af',
-  link: '#36e7ff', linkBad: '#ff3b4e', cpu: '#36e7ff', mem: '#c77dff', bg: '#05080c', ext: '#ffb627',
-};
-export const FLOW_COLORS: Record<FlowVerdict, string> = { ok: '#36e7ff', retrans: '#ffd23f', unreplied: '#ff9f1c', dropped: '#ff3b4e', denied: '#ff3bd5' };
+export const FLOW_COLORS: Record<FlowVerdict, string> = { ok: PAL.link, retrans: PAL.warn, unreplied: PAL.pending, dropped: PAL.bad, denied: PAL.denied };
 const VERDICTS = Object.keys(FLOW_COLORS) as FlowVerdict[];
 const ARC = 14; // segments per flow arc
 const STATES: PodState[] = ['ok', 'warn', 'bad', 'pending', 'done', 'term'];
@@ -233,16 +230,16 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
   const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, 0.3), scene);
   sun.intensity = 1.4;
 
-  const glow = o.lite ? null : new GlowLayer('glow', scene, { mainTextureRatio: 0.5, blurKernelSize: 48 });
+  const glow = o.lite || controlRoom() ? null : new GlowLayer('glow', scene, { mainTextureRatio: 0.5, blurKernelSize: 48 });
   if (glow) glow.intensity = 0.85;
 
   // Ground: dark, slightly glossy, with a faint grid fading into the fog
   const gridTex = new DynamicTexture('grid', { width: 256, height: 256 }, scene, true);
   {
     const g = gridTex.getContext() as CanvasRenderingContext2D;
-    g.fillStyle = '#070b11'; g.fillRect(0, 0, 256, 256);
-    g.strokeStyle = '#123040'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254);
-    g.strokeStyle = '#0c1b26'; g.lineWidth = 1;
+    g.fillStyle = PAL.ground; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = PAL.grid; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254);
+    g.strokeStyle = PAL.gridFine; g.lineWidth = 1;
     g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
     gridTex.update();
   }
@@ -278,7 +275,7 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
 
   // ── Materials ──
   const platMat = new PBRMaterial('plat', scene);
-  platMat.albedoColor = c3('#141a26');
+  platMat.albedoColor = c3(PAL.plate);
   platMat.metallic = 0.6;
   platMat.roughness = 0.32;
   platMat.environmentIntensity = 0.35;
@@ -304,13 +301,15 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
   // Gauge tracks: a faint glass column for 100 %, so the filled part reads as a proportion
   const trackMat = new StandardMaterial('track', scene);
   trackMat.disableLighting = true;
-  trackMat.emissiveColor = c3('#cbd5e1');
+  trackMat.emissiveColor = c3(PAL.text);
   trackMat.alpha = 0.13;
 
+  // Tone mapping washes light colours out: the control room's pods start from deeper ones
+  const podHex: Record<PodState, string> = controlRoom() ? { ...PAL, ok: '#86cf00', warn: '#ffae00', bad: '#ff2e0f', pending: '#ff7a00' } : PAL;
   const podMat = {} as Record<PodState, PBRMaterial>;
   for (const st of STATES) {
     const m = new PBRMaterial(`pod-${st}`, scene);
-    const col = c3(PAL[st]);
+    const col = c3(podHex[st]);
     m.albedoColor = col.scale(0.35);
     m.metallic = 0;
     m.roughness = 0.3;
@@ -422,7 +421,7 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
     while (g.measureText(t).width > 500 && t.length > 4) t = `${t.slice(0, -2)}…`;
     g.fillText(t, 6, 8 + (46 - size) / 2);
     g.font = '32px ui-monospace, Menlo, monospace';
-    g.fillStyle = '#cbd5e1';
+    g.fillStyle = PAL.text;
     g.fillText(sub, 6, 64);
     // cpu / memory gauges drawn on the label: a dark track, the colour fill (red past 85 %), the value
     const gauge = (x: number, name: string, val: number, hue: string) => {
@@ -437,7 +436,7 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
       g.fillText(`${Math.round(val * 100)}%`, x + 174, 112);
     };
     if (cpu != null) gauge(6, G1, cpu, PAL.cpu);
-    if (mem != null) gauge(262, G2, mem, '#dcb8ff');
+    if (mem != null) gauge(262, G2, mem, PAL.memText);
     v.tex.update();
   };
 
@@ -528,7 +527,7 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
     t.position.set(x, GAUGE_H / 2, z);
     l.plane.position.set(x, GAUGE_H + 0.45, z);
     const pc = v * 100;
-    drawTag(l, `${cpu ? G1 : G2} ${pc > 0 && pc < 0.05 ? '<0.1' : pc > 0 && pc < 9.95 ? pc.toFixed(1) : Math.round(pc)}%`, v > RED ? '#ff6b78' : cpu ? PAL.cpu : '#dcb8ff');
+    drawTag(l, `${cpu ? G1 : G2} ${pc > 0 && pc < 0.05 ? '<0.1' : pc > 0 && pc < 9.95 ? pc.toFixed(1) : Math.round(pc)}%`, v > RED ? PAL.badText : cpu ? PAL.cpu : PAL.memText);
   };
 
   // ── Layout ──
@@ -641,7 +640,7 @@ export function createClusterScene(canvas: HTMLCanvasElement, o: SceneOpts): Clu
       let h = hubs.get(s.id);
       if (!h) { h = { s, pos: framed ? goal.add(new Vector3(0, 4, 0)) : goal.clone(), goal, bad }; hubs.set(s.id, h); }
       h.s = s; h.goal = goal; h.bad = bad;
-      if (o.hubLabels || s.ext) { h.tag ??= tag(`hub-${s.id}`); drawTag(h.tag, s.name, s.ext ? PAL.ext : bad ? '#ff6b78' : PAL.link); }
+      if (o.hubLabels || s.ext) { h.tag ??= tag(`hub-${s.id}`); drawTag(h.tag, s.name, s.ext ? PAL.ext : bad ? PAL.badText : PAL.link); }
       if (!o.flows) for (const e of s.pods) if (pods.has(e.id) && links.length < MAX_LINKS) links.push({ hub: s.id, pod: e.id, ready: e.ready, phase: Math.random() });
     }
     for (const [k, h] of [...hubs]) if (!seenSvc.has(k)) { if (h.tag) { h.tag.plane.dispose(false, true); h.tag.tex.dispose(); } hubs.delete(k); }

@@ -1,0 +1,32 @@
+---
+// Line icons of the technical tools in their control-room look (the terminal look keeps its characters: .lk-only)
+interface Props { name: string }
+const P: Record<string, string> = {
+  list: 'M4 5h12M4 10h12M4 15h12',
+  code: 'M7 6 3 10l4 4M13 6l4 4-4 4',
+  sphere: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM3 10h14M10 3c2.4 2 3.4 4.400 3.400 7S12.400 15 10 17M10 3C7.600 5 6.600 7.400 6.600 10S7.600 15 10 17',
+  cube: 'm10 3 6 3.500v7L10 17l-6-3.500v-7L10 3ZM4 6.500l6 3.500 6-3.500M10 10v7',
+  logs: 'M5 3h7l3 3v11H5V3ZM8 9h4M8 12h4',
+  trail: 'M10 5v5l3 2M4 10a6 6 0 1 1 1.800 4.300M4 16v-3h3',
+  shell: 'M3 4.500h14v11H3v-11ZM6 8l2 2-2 2M10 12.500h4',
+  org: 'M8 3h4v4H8V3ZM3 13h4v4H3v-4ZM13 13h4v4h-4v-4ZM10 7v3M5 13v-3h10v3',
+  key: 'M9.500 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9.500 10H17v3M13.500 10v2.500',
+  path: 'M4 5.500h4M12 10h4M4 14.500h4M8 5.500c3 0 1 4.500 4 4.500M8 14.500c3 0 1-4.500 4-4.500',
+  reach: 'M3 7h13M13 4l3 3-3 3M17 13H4M7 10l-3 3 3 3',
+  net: 'm10 2.800 6.200 3.600v7.200L10 17.200l-6.200-3.600V6.400L10 2.800ZM10 7.500v5M7.800 8.800l4.400 2.400M12.200 8.800l-4.400 2.400',
+  euro: 'M14 5.500a5 5 0 1 0 0 9M4 9h7M4 11.500h6',
+  health: 'M3 10h3l2-5 3 10 2-5h4',
+  table: 'M3 4h14v12H3V4ZM3 8h14M8 8v8',
+  graph: 'M5 5.500a1.500 1.500 0 1 0 0-.010M15 5.500a1.500 1.500 0 1 0 0-.010M10 15a1.500 1.500 0 1 0 0-.010M6.200 6.500 9 13.500M13.800 6.500 11 13.500M6.700 5.500h6.600',
+  db: 'M4 5.500C4 4 7 3 10 3s6 1 6 2.500S13 8 10 8 4 7 4 5.500ZM4 5.500v9C4 16 7 17 10 17s6-1 6-2.500v-9M4 10c0 1.500 3 2.500 6 2.500s6-1 6-2.500',
+  shield: 'm10 3 6 2v5c0 3.500-2.500 6-6 7.500C6.500 16 4 13.500 4 10V5l6-2ZM7.500 10l2 2 3.500-4',
+  mail: 'M3 5h14v10H3V5ZM3 6l7 5 7-5',
+  globe: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM3 10h14M10 3c4 4 4 10 0 14M10 3c-4 4-4 10 0 14',
+  rules: 'M4 6h7M15 6h1M4 14h1M9 14h7M13 4v4M7 12v4',
+  gear: 'M10 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5ZM10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.500 1.500M13.500 13.500 15 15M15 5l-1.500 1.500M6.500 13.500 5 15',
+  help: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM8 8a2 2 0 1 1 2.500 2c-.400.200-.500.500-.500 1M10 13.500v.100',
+  play: 'M7 4.500 15 10l-8 5.500v-11Z',
+  pin: 'M10 17c-3-3.500-5-6-5-8.500a5 5 0 0 1 10 0C15 11 13 13.500 10 17ZM10 7a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z',
+};
+---
+<svg class="lk-only lk-ico" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={P[Astro.props.name] ?? P.list} /></svg>

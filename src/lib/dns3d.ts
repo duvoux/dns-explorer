@@ -11,6 +11,7 @@ import { isLite, whenSized, QUALITIES, savedQuality, saveQuality, type Quality }
 import type { Cluster3DScene, Flow3D, FlowVerdict, Node3D, Pick3D, Pod3D, Svc3D, World } from './k8s3dScene';
 import { SphereGraph, type SphereItem, type Selection } from './sphereGraph';
 import { sphereFullscreen } from './sphereFullscreen';
+import { CONTROL_ROOM, foldAside } from './controlRoom';
 
 type Lang = 'fr' | 'en' | 'es';
 export type Status = 'secure' | 'insecure' | 'bogus' | 'indeterminate';
@@ -39,7 +40,7 @@ export interface Spread {
 const L = {
   fr: {
     tree: 'Arbre de délégation', globe: 'Résolveurs (globe)',
-    render: 'Rendu', qualities: { auto: 'auto', high: 'complet', low: 'léger' }, why: { auto: 'auto', forced: 'choisi', touch: 'appareil tactile', narrow: 'fenêtre étroite' }, liteOn: 'rendu léger', liteOff: 'rendu complet',
+    settings: 'Commandes et réglages', render: 'Rendu', qualities: { auto: 'auto', high: 'complet', low: 'léger' }, why: { auto: 'auto', forced: 'choisi', touch: 'appareil tactile', narrow: 'fenêtre étroite' }, liteOn: 'rendu léger', liteOff: 'rendu complet',
     loading: 'chargement du moteur 3D…', noGl: 'WebGL indisponible dans ce navigateur : utilisez les onglets Délégation et DNSSEC.',
     home: 'recentrer', full: 'plein écran', waiting: '—',
     help: 'glisser : tourner · ctrl/clic droit : déplacer · molette ou +/- : zoom · clic : détails · double-clic : s’approcher',
@@ -58,7 +59,7 @@ const L = {
   },
   en: {
     tree: 'Delegation tree', globe: 'Resolvers (globe)',
-    render: 'Rendering', qualities: { auto: 'auto', high: 'full', low: 'light' }, why: { auto: 'auto', forced: 'chosen', touch: 'touch device', narrow: 'narrow window' }, liteOn: 'light rendering', liteOff: 'full rendering',
+    settings: 'Controls and settings', render: 'Rendering', qualities: { auto: 'auto', high: 'full', low: 'light' }, why: { auto: 'auto', forced: 'chosen', touch: 'touch device', narrow: 'narrow window' }, liteOn: 'light rendering', liteOff: 'full rendering',
     loading: 'loading the 3D engine…', noGl: 'WebGL is not available in this browser: use the Delegation and DNSSEC tabs.',
     home: 'recentre', full: 'full screen', waiting: '—',
     help: 'drag: rotate · ctrl/right click: pan · wheel or +/-: zoom · click: details · double click: fly closer',
@@ -77,7 +78,7 @@ const L = {
   },
   es: {
     tree: 'Árbol de delegación', globe: 'Resolutores (globo)',
-    render: 'Renderizado', qualities: { auto: 'auto', high: 'completo', low: 'ligero' }, why: { auto: 'auto', forced: 'elegido', touch: 'dispositivo táctil', narrow: 'ventana estrecha' }, liteOn: 'renderizado ligero', liteOff: 'renderizado completo',
+    settings: 'Controles y ajustes', render: 'Renderizado', qualities: { auto: 'auto', high: 'completo', low: 'ligero' }, why: { auto: 'auto', forced: 'elegido', touch: 'dispositivo táctil', narrow: 'ventana estrecha' }, liteOn: 'renderizado ligero', liteOff: 'renderizado completo',
     loading: 'cargando el motor 3D…', noGl: 'WebGL no está disponible en este navegador: use las pestañas Delegación y DNSSEC.',
     home: 'recentrar', full: 'pantalla completa', waiting: '—',
     help: 'arrastrar: girar · ctrl/clic derecho: desplazar · rueda o +/-: zoom · clic: detalles · doble clic: acercarse',
@@ -98,6 +99,8 @@ const L = {
 
 // Same palette as the scene (k8s3dScene PAL / FLOW_COLORS)
 const COL = { ok: '#2bff88', warn: '#ffd23f', bad: '#ff3b4e', done: '#6b7280' };
+/** the globe is drawn on the page's own background: colours that hold on it, in light and in dark */
+const globeCol = () => (CONTROL_ROOM ? ((v) => ({ ok: v('--lk-main'), warn: v('--t-yellow'), bad: v('--t-red') }))((k: string) => getComputedStyle(document.documentElement).getPropertyValue(k).trim()) : COL);
 const LINK: Record<string, string> = { ok: '#36e7ff', retrans: '#ffd23f', dropped: '#ff3b4e', unreplied: '#ff9f1c' };
 const btn = 'border border-terminal-green/50 text-terminal-green hover:bg-terminal-green/10 rounded px-2 py-0.5 font-mono text-xs transition-colors';
 const field = 'bg-black border border-terminal-green/30 rounded px-1 py-0.5 text-terminal-green font-mono text-xs';
@@ -157,6 +160,7 @@ export class Dns3DView {
           <div data-info class="border border-terminal-green/20 rounded p-2 text-terminal-white whitespace-pre-wrap break-words">${T.pick}</div>
         </aside>
       </div>`;
+    foldAside(el.querySelector('aside'), [this.q('[data-help]'), this.q('[data-qwrap]'), this.q('[data-diag]')], T.settings);
     const qs = this.q<HTMLSelectElement>('[data-quality]');
     qs.value = this.quality;
     qs.addEventListener('change', () => {
@@ -349,14 +353,14 @@ export class Dns3DView {
 
   // ── resolvers globe ──
   private rebuildGlobe() {
-    const s = this.spread, T = this.T;
+    const s = this.spread, T = this.T, COL = globeCol();
     const canvas = this.q<HTMLCanvasElement>('[data-globe]');
     const tip = this.q('[data-gtip]');
     this.q('[data-help]').textContent = T.globeHelp;
     if (!this.sphere) {
       this.sphere = new SphereGraph(canvas, {
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-        hubColor: '#9ca3af',
+        hubColor: CONTROL_ROOM ? '#7d8a84' : '#9ca3af',
         onSelect: (sel) => { this.q('[data-info]').textContent = sel ? this.globeText(sel) : T.pick; },
         onHover: (sel, x, y) => {
           if (!sel) { tip.hidden = true; return; }
