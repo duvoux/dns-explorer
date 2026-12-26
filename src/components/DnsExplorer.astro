@@ -106,10 +106,12 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   const SEV_CLS = { crit: 'text-terminal-red', warn: 'text-terminal-yellow', info: 'text-terminal-cyan', ok: 'text-terminal-green s-ok' } as const;
   const dur = (s: number) => s >= 86400 ? `${+(s / 86400).toFixed(1)} d` : s >= 3600 ? `${+(s / 3600).toFixed(1)} h` : s >= 60 ? `${+(s / 60).toFixed(1)} min` : `${s} s`;
   const date = (t: number) => new Date(t * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
+  /** what adds up to the figure of a finding: a name and its share on each line */
+  const partList = (parts: [string, number][]) => `<div class="dn-parts text-xs ml-5 mt-1 mb-3 max-w-md"><p class="text-terminal-dim">${esc(S.branches)}</p><ul>${parts.map(([name, n]) => `<li class="flex justify-between gap-4 border-b border-terminal-green/10 py-0.5"><span class="text-terminal-cyan break-all">${esc(name)}</span><b class="text-terminal-yellow">${n}</b></li>`).join('')}</ul></div>`;
   function findings(list: Finding[]): string {
     return `<ul class="space-y-1">${list.map((f) => {
       const t = findingText(lang, f.code, f.params);
-      return `<li><details class="group"><summary class="cursor-pointer ${SEV_CLS[f.sev]} list-none"><span class="inline-block w-5">${SEV_ICON[f.sev]}</span>${esc(t.title)} <span class="text-terminal-dim text-xs group-open:hidden">· ${esc(S.why)}</span></summary><p class="text-terminal-white/80 text-xs ml-5 mt-1 mb-2 max-w-3xl">${esc(t.why)}</p></details></li>`;
+      return `<li><details class="group"><summary class="cursor-pointer ${SEV_CLS[f.sev]} list-none"><span class="inline-block w-5">${SEV_ICON[f.sev]}</span>${esc(t.title)} <span class="text-terminal-dim text-xs group-open:hidden">· ${esc(S.why)}</span></summary><p class="text-terminal-white/80 text-xs ml-5 mt-1 mb-2 max-w-3xl">${esc(t.why)}</p>${f.parts?.length ? partList(f.parts) : ''}</details></li>`;
     }).join('')}</ul>`;
   }
 
@@ -515,9 +517,9 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   // ── mail ──
   function spfTree(n: SpfNode, depth = 0): string {
     const pad = depth ? 'ml-5 border-l border-terminal-green/20 pl-3' : '';
-    if (!n.record) return `<div class="${pad} text-terminal-red text-xs">${esc(n.domain)} — ${esc(n.error ?? 'no SPF')}</div>`;
+    if (!n.record) return `<div class="${pad} text-terminal-red text-xs">${esc(n.domain)} — ${esc(S.spfWords[n.error ?? 'none'])}</div>`;
     return `<div class="${pad} text-xs mt-1"><div><span class="text-terminal-white">${esc(n.domain)}</span> <span class="text-terminal-dim break-all">${esc(n.record)}</span></div>
-      <ul>${n.terms.map((t) => `<li><span class="${t.qualifier === '-' ? 'text-terminal-green s-ok' : t.qualifier === '+' && t.mech === 'all' ? 'text-terminal-red' : 'text-terminal-cyan'}">${esc(t.raw)}</span>${t.lookups ? ` <span class="text-terminal-yellow">+${t.lookups}</span>` : ''}${t.voids ? ` <span class="text-terminal-red">${esc(S.voids)}</span>` : ''}${t.note ? ` <span class="text-terminal-red">${esc(t.note)}</span>` : ''}${t.child ? spfTree(t.child, depth + 1) : ''}</li>`).join('')}</ul></div>`;
+      <ul>${n.terms.map((t) => `<li><span class="${t.qualifier === '-' ? 'text-terminal-green s-ok' : t.qualifier === '+' && t.mech === 'all' ? 'text-terminal-red' : 'text-terminal-cyan'}">${esc(t.raw)}</span>${t.cost ? ` <span class="text-terminal-yellow">+${t.cost}</span>${t.cost > t.lookups ? ` <span class="text-terminal-dim">${esc(S.nested.replace('{n}', String(t.cost - t.lookups)))}</span>` : ''}` : ''}${t.voids ? ` <span class="text-terminal-red">${esc(S.voids)}</span>` : ''}${t.note ? ` <span class="text-terminal-red">${esc(S.spfWords[t.note])}</span>` : ''}${t.child ? spfTree(t.child, depth + 1) : ''}</li>`).join('')}</ul></div>`;
   }
   async function renderMail(p: HTMLElement, id: number) {
     const z = await zoneOf(current.name);
@@ -540,7 +542,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     const kv = (o: Record<string, string>) => table(['tag', S.value], Object.entries(o).map(([k, v]) => [`<span class="text-terminal-yellow">${esc(k)}</span>`, `<span class="text-terminal-cyan break-all">${esc(v)}</span>`]));
     $('dns-mail-out').innerHTML = `<p class="text-terminal-dim text-xs">${esc(d)}</p>`
       + sec('MX', mxRows.length ? table(['pref', 'MX', 'IP', `${S.ptr} (${S.fcrdns})`], mxRows) : '', m.findings)
-      + sec(`SPF — ${s.report.lookups}/10 ${S.lookups}`, s.report.root.record ? `<div class="border border-terminal-green/20 rounded p-3">${spfTree(s.report.root)}</div>` : '', s.findings)
+      + sec(`SPF — ${s.report.lookups}${s.report.cut ? '+' : ''}/10 ${S.lookups}`, s.report.root.record ? `<div class="border border-terminal-green/20 rounded p-3">${spfTree(s.report.root)}</div>` : '', s.findings)
       + sec('DMARC', dm.report.record ? `<p class="text-xs text-terminal-dim mb-1">${esc(dm.report.from)}</p>${kv(dm.report.tags)}` : '', dm.findings)
       + sec('DKIM', dk.keys.length ? table(['selector', 'type', S.bits, S.record], dk.keys.map((k) => [`<span class="text-terminal-yellow">${esc(k.selector)}</span>${k.cname ? `<br><span class="text-terminal-dim">→ ${esc(k.cname)}</span>` : ''}`, esc(k.type), k.revoked ? 'revoked' : String(k.bits), `<span class="text-terminal-cyan break-all text-[11px]">${esc(k.record.slice(0, 160))}${k.record.length > 160 ? '…' : ''}</span>`])) : '', dk.findings)
       + sec('MTA-STS · TLS-RPT', `${sts.report.record ? `<p class="text-xs"><span class="text-terminal-yellow">_mta-sts</span> <span class="text-terminal-cyan">${esc(sts.report.record)}</span></p>` : ''}${sts.report.policy ? `<p class="text-xs text-terminal-dim mt-1">${esc(S.policy)} (${esc(S.fetchedBy)} ${esc(sts.report.fetched)})</p><pre class="text-xs text-terminal-white/90 bg-black/30 rounded p-2 overflow-x-auto">${esc(sts.report.policy.raw)}</pre>` : ''}${tr.record ? `<p class="text-xs mt-1"><span class="text-terminal-yellow">_smtp._tls</span> <span class="text-terminal-cyan">${esc(tr.record)}</span></p>` : ''}`, [...sts.findings, ...tr.findings])

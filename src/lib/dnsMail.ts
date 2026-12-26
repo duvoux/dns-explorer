@@ -7,7 +7,8 @@ import { ask, values, finalRRs, getBridge, bridgeMtaSts, cnameChain } from './dn
 import { normName, reverseName, sameName, unb64, type RR } from './dnsWire';
 
 export type Sev = 'crit' | 'warn' | 'info' | 'ok';
-export interface Finding { sev: Sev; cat: string; code: string; params?: Record<string, string | number> }
+/** `parts`: what adds up to the figure of the title, the largest first */
+export interface Finding { sev: Sev; cat: string; code: string; params?: Record<string, string | number>; parts?: [string, number][] }
 const F = (sev: Sev, cat: string, code: string, params?: Record<string, string | number>): Finding => ({ sev, cat, code, params });
 
 const txt = async (name: string): Promise<string[]> => (await values(name, 16)).map((r) => r.data.value as string);
@@ -63,21 +64,29 @@ export async function ptrCheck(ip: string): Promise<{ ip: string; names: string[
 }
 
 // ── SPF ──
-export interface SpfTerm { raw: string; qualifier: string; mech: string; value: string; lookups: number; child?: SpfNode; voids?: number; note?: string }
+/** `cost`: the lookups of the whole branch, this term included */
+export interface SpfTerm { raw: string; qualifier: string; mech: string; value: string; lookups: number; cost: number; child?: SpfNode; voids?: number; note?: string }
 export interface SpfNode { domain: string; record: string | null; count: number; terms: SpfTerm[]; error?: string }
-export interface SpfReport { root: SpfNode; lookups: number; voids: number; mxNames: number }
+/** `cut`: the limit is so far behind that the rest was not unfolded; there are more lookups than counted */
+export interface SpfReport { root: SpfNode; lookups: number; cut: boolean; voids: number; mxNames: number }
 const LOOKUP_MECH = new Set(['include', 'a', 'mx', 'ptr', 'exists', 'redirect']);
+/** two includes of two includes of two includes…: past this count, no use going on */
+const SPF_STOP = 50;
+interface SpfState { lookups: number; cut: boolean; voids: number; mxNames: number }
+/** the same remark once, however many branches lead to it */
+const once = (f: Finding[], x: Finding) => { if (!f.some((y) => y.code === x.code && JSON.stringify(y.params) === JSON.stringify(x.params))) f.push(x); };
 export async function spf(domain: string): Promise<{ report: SpfReport; findings: Finding[] }> {
   const f: Finding[] = [];
-  const state = { lookups: 0, voids: 0, mxNames: 0, seen: new Set<string>() };
-  const root = await spfNode(domain, state, f, 0);
-  const report: SpfReport = { root, lookups: state.lookups, voids: state.voids, mxNames: state.mxNames };
+  const state: SpfState = { lookups: 0, cut: false, voids: 0, mxNames: 0 };
+  const root = await spfNode(domain, state, f, []);
+  const report: SpfReport = { root, ...state };
   if (!root.record) {
     f.push(F(root.count > 1 ? 'crit' : 'warn', 'spf', root.count > 1 ? 'spf-multiple' : 'spf-none'));
     return { report, findings: f };
   }
-  if (state.lookups > 10) f.push(F('crit', 'spf', 'spf-too-many-lookups', { n: state.lookups }));
-  else if (state.lookups >= 8) f.push(F('warn', 'spf', 'spf-near-limit', { n: state.lookups }));
+  const parts = root.terms.filter((t) => t.cost).map((t): [string, number] => [t.child ? t.value : t.raw, t.cost]).sort((a, b) => b[1] - a[1]);
+  if (state.lookups > 10) f.push({ ...F('crit', 'spf', 'spf-too-many-lookups', { n: `${state.lookups}${state.cut ? '+' : ''}` }), parts });
+  else if (state.lookups >= 8) f.push({ ...F('warn', 'spf', 'spf-near-limit', { n: state.lookups, left: 10 - state.lookups }), parts });
   if (state.voids > 2) f.push(F('crit', 'spf', 'spf-voids', { n: state.voids }));
   const allTerm = root.terms.find((t) => t.mech === 'all');
   const redirect = root.terms.find((t) => t.mech === 'redirect');
@@ -89,42 +98,46 @@ export async function spf(domain: string): Promise<{ report: SpfReport; findings
   if (!f.some((x) => x.cat === 'spf' && (x.sev === 'crit' || x.sev === 'warn'))) f.push(F('ok', 'spf', 'spf-ok', { n: state.lookups }));
   return { report, findings: f };
 }
-async function spfNode(domain: string, st: { lookups: number; voids: number; mxNames: number; seen: Set<string> }, f: Finding[], depth: number): Promise<SpfNode> {
+async function spfNode(domain: string, st: SpfState, f: Finding[], path: string[]): Promise<SpfNode> {
   const node: SpfNode = { domain, record: null, count: 0, terms: [] };
   const key = domain.toLowerCase();
-  if (st.seen.has(key) || depth > 10) { node.error = 'loop'; f.push(F('crit', 'spf', 'spf-loop', { domain })); return node; }
-  st.seen.add(key);
-  const recs = (await txt(domain)).filter((t) => /^v=spf1(\s|$)/i.test(t));
+  // a loop is a domain that ends up including itself; one named by two branches is no loop, and counts twice
+  if (path.includes(key)) { node.error = 'loop'; once(f, F('crit', 'spf', 'spf-loop', { domain })); return node; }
+  if (st.lookups > SPF_STOP) { node.error = 'cut'; st.cut = true; return node; }
+  const all = await txt(domain);
+  if (path.length && !all.length) st.voids++;
+  const recs = all.filter((t) => /^v=spf1(\s|$)/i.test(t));
   node.count = recs.length;
   if (recs.length !== 1) {
-    if (depth > 0) { node.error = recs.length ? 'multiple' : 'none'; f.push(F('crit', 'spf', recs.length ? 'spf-include-multiple' : 'spf-include-none', { domain })); }
+    if (path.length) { node.error = recs.length ? 'multiple' : 'none'; once(f, F('crit', 'spf', recs.length ? 'spf-include-multiple' : 'spf-include-none', { domain })); }
     return node;
   }
   node.record = recs[0];
   const terms = recs[0].trim().split(/\s+/).slice(1);
   for (const raw of terms) {
     const m = /^([+\-~?]?)([a-z0-9]+)(?:([:=])(.*))?$/i.exec(raw);
-    if (!m) { node.terms.push({ raw, qualifier: '', mech: '?', value: '', lookups: 0, note: 'syntax' }); f.push(F('crit', 'spf', 'spf-syntax', { term: raw, domain })); continue; }
+    if (!m) { node.terms.push({ raw, qualifier: '', mech: '?', value: '', lookups: 0, cost: 0, note: 'syntax' }); once(f, F('crit', 'spf', 'spf-syntax', { term: raw, domain })); continue; }
     const mech = m[2].toLowerCase();
-    const t: SpfTerm = { raw, qualifier: m[1] || '+', mech, value: m[4] ?? '', lookups: LOOKUP_MECH.has(mech) ? 1 : 0 };
+    const n = LOOKUP_MECH.has(mech) ? 1 : 0;
+    const t: SpfTerm = { raw, qualifier: m[1] || '+', mech, value: m[4] ?? '', lookups: n, cost: n };
     if (!['all', 'include', 'a', 'mx', 'ptr', 'ip4', 'ip6', 'exists', 'redirect', 'exp'].includes(mech) && m[3] !== '=') {
-      t.note = 'unknown'; f.push(F('crit', 'spf', 'spf-syntax', { term: raw, domain }));
+      t.note = 'unknown'; once(f, F('crit', 'spf', 'spf-syntax', { term: raw, domain }));
     }
-    if (mech === 'ip4' && !/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(t.value)) { t.note = 'syntax'; f.push(F('crit', 'spf', 'spf-syntax', { term: raw, domain })); }
-    if (mech === 'ptr') f.push(F('warn', 'spf', 'spf-ptr', { domain }));
+    if (mech === 'ip4' && !/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(t.value)) { t.note = 'syntax'; once(f, F('crit', 'spf', 'spf-syntax', { term: raw, domain })); }
+    if (mech === 'ptr') once(f, F('warn', 'spf', 'spf-ptr', { domain }));
     st.lookups += t.lookups;
     node.terms.push(t);
     const target = (t.value.split('/')[0] || domain).replace(/\.$/, '');
     if (t.value.includes('%')) { t.note = 'macro'; continue; }
     if (mech === 'include' || mech === 'redirect') {
-      if (!t.value) { t.note = 'syntax'; f.push(F('crit', 'spf', 'spf-syntax', { term: raw, domain })); continue; }
-      t.child = await spfNode(normName(target), st, f, depth + 1);
-      if (!t.child.record) st.voids++;
+      if (!t.value) { t.note = 'syntax'; once(f, F('crit', 'spf', 'spf-syntax', { term: raw, domain })); continue; }
+      t.child = await spfNode(normName(target), st, f, [...path, key]);
+      for (const x of t.child.terms) t.cost += x.cost;
     } else if (mech === 'a' || mech === 'mx') {
       if (mech === 'mx') {
         const mxs = await values(normName(target), 15);
         st.mxNames += mxs.length;
-        if (mxs.length > 10) f.push(F('crit', 'spf', 'spf-mx-too-many', { domain: target, n: mxs.length }));
+        if (mxs.length > 10) once(f, F('crit', 'spf', 'spf-mx-too-many', { domain: target, n: mxs.length }));
         if (!mxs.length) { st.voids++; t.voids = 1; }
       } else {
         const [a4, a6] = await Promise.all([values(normName(target), 1), values(normName(target), 28)]);

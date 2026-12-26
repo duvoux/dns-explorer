@@ -79,6 +79,10 @@ html.topic-theme[data-topic='tools'] #dns details.group > summary::after { conte
 html.topic-theme[data-topic='tools'] #dns details.group[open] > summary::after { transform: translateY(4px) rotate(225deg); }
 html.topic-theme[data-topic='tools'] #dns details.group > summary:hover { background: var(--lk-mark); }
 html.topic-theme[data-topic='tools'] #dns details.group > p { max-width: 68ch; margin: 0; padding: 0 0 14px 28px; color: var(--lk-soft); font-size: 0.9375rem; line-height: 1.6; }
+html.topic-theme[data-topic='tools'] #dns .dn-parts { max-width: 34rem; margin: 0 0 18px 28px; font-size: 0.875rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-parts li { margin: 0; padding: 6px 0; border-color: var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns .dn-parts li span { color: var(--lk-ink); font-family: var(--lk-mono); font-size: 0.8125rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-parts li b { color: var(--sev, var(--lk-ink)); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ── tables, zones, notes ── */
 html.topic-theme[data-topic='tools'] #dns [data-panel] .overflow-x-auto:has(> table) { border: 1px solid var(--lk-line); border-radius: 11px; background: var(--lk-panel); }
