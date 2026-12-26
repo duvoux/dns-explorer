@@ -382,21 +382,29 @@ export async function validate(name: string, type: number, run = newRun()): Prom
   return v;
 }
 
-/** soon-to-expire signatures and weak choices, for the health report */
+/** A signature made to last less than this is made again all the time (Route 53 signs every answer, for two hours;
+ *  Cloudflare for two days): that it ends soon says nothing. Made for longer, one in its last hours was forgotten. */
+const MADE_TO_LAST = 3 * 86400, LAST_HOURS = 6 * 3600;
+
+/** signatures nobody renewed in time and weak choices, for the health report */
 export function chainWarnings(v: Validation): { code: string; params: Record<string, string | number> }[] {
   const out: { code: string; params: Record<string, string | number> }[] = [];
   const t = now();
+  // one line per zone that signs: what it signed holds until the last of its valid signatures ends
+  const forgotten = new Map<string, SigCheck>();
+  const look = (sigs: SigCheck[]) => {
+    const last = sigs.filter((c) => c.ok).sort((a, b) => b.expiration - a.expiration)[0];
+    if (!last || last.expiration - last.inception < MADE_TO_LAST || last.expiration - t >= LAST_HOURS) return;
+    if (last.expiration < (forgotten.get(last.signer)?.expiration ?? Infinity)) forgotten.set(last.signer, last);
+  };
   for (const s of v.chain) {
     for (const k of s.keys) if ([1, 3, 5, 6, 7, 12].includes(k.algorithm)) { out.push({ code: 'dnssec-weak-alg', params: { zone: s.zone, alg: ALGORITHMS[k.algorithm] ?? k.algorithm } }); break; }
     if (s.ds.some((d) => d.digestType === 1) && !s.ds.some((d) => d.digestType === 2 || d.digestType === 4) && !s.ds[0]?.anchor) out.push({ code: 'dnssec-sha1-ds', params: { zone: s.zone } });
-    const all = [...s.keySigs, ...s.dsSigs].filter((c) => c.ok);
-    const soon = all.find((c) => c.expiration - t < 6 * 3600);
-    if (soon) out.push({ code: 'dnssec-expires-soon', params: { zone: s.zone, hours: Math.max(0, Math.round((soon.expiration - t) / 3600)) } });
+    look(s.keySigs);
+    look(s.dsSigs);
     if (s.nsec3 && s.nsec3.iterations > 0) out.push({ code: 'dnssec-nsec3-iter', params: { zone: s.zone, n: s.nsec3.iterations } });
   }
-  for (const r of v.rrsets) {
-    const soon = r.sigs.find((c) => c.ok && c.expiration - t < 6 * 3600);
-    if (soon) out.push({ code: 'dnssec-expires-soon', params: { zone: r.name, hours: Math.max(0, Math.round((soon.expiration - t) / 3600)) } });
-  }
+  for (const r of v.rrsets) look(r.sigs);
+  for (const [zone, c] of forgotten) out.push({ code: 'dnssec-expires-soon', params: { zone, hours: Math.max(0, Math.round((c.expiration - t) / 3600)), days: Math.round((c.expiration - c.inception) / 86400) } });
   return out;
 }
