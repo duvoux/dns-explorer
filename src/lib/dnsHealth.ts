@@ -3,8 +3,8 @@
 
 import { ask, query, values, finalRRs, getBridge, RESOLVERS, ROOT_SERVERS, type Resolver, type Answer } from './dns';
 import { validate, chainWarnings, type Validation } from './dnssec';
-import { mx, spf, dmarc, dkim, mtaSts, tlsRpt, bimi, ptrCheck, type Finding, type Sev } from './dnsMail';
-import { nameLabels, parentName, rcodeName, sameName, isSubdomain, typeName, type RR, type Msg } from './dnsWire';
+import { mx, spf, dmarc, dkim, mtaSts, tlsRpt, dane, bimi, ptrCheck, type Finding, type Sev } from './dnsMail';
+import { algName, nameLabels, parentName, rcodeName, sameName, isSubdomain, typeName, type RR, type Msg } from './dnsWire';
 
 const F = (sev: Sev, cat: string, code: string, params?: Record<string, string | number>): Finding => ({ sev, cat, code, params });
 
@@ -226,11 +226,13 @@ export async function health(input: string, selectors: string[], onProgress?: (w
   if (v) {
     h.dnssec = v;
     const leaf = v.chain[v.chain.length - 1];
-    if (v.status === 'secure') f.push(F('ok', 'dnssec', 'dnssec-secure', { algs: [...new Set(leaf?.keys.map((k) => k.algorithm))].join(', ') }));
+    if (v.status === 'secure') f.push(F('ok', 'dnssec', 'dnssec-secure', { algs: [...new Set(leaf?.keys.map((k) => k.algorithm))].map((n) => `${n}, ${algName(n)}`).join(' + ') }));
     else if (v.status === 'insecure') f.push(F('warn', 'dnssec', 'dnssec-insecure', { zone: v.chain.find((s) => s.status === 'insecure')?.zone ?? apex }));
     else if (v.status === 'bogus') f.push(F('crit', 'dnssec', 'dnssec-bogus', { problems: v.problems.join(', ') }));
     else f.push(F('warn', 'dnssec', 'dnssec-indeterminate', { problems: v.problems.join(', ') }));
-    for (const w of chainWarnings(v)) f.push(F(w.code === 'dnssec-expires-soon' ? 'warn' : 'info', 'dnssec', w.code, w.params));
+    // SHA-1 in the zone itself: strict resolvers take it for unsigned (RFC 9905). In a zone above, nothing to do here
+    const late = (w: { code: string; params: Record<string, string | number> }) => w.code === 'dnssec-expires-soon' || (/^dnssec-(weak-alg|sha1-ds)$/.test(w.code) && sameName(String(w.params.zone), apex));
+    for (const w of chainWarnings(v)) f.push(F(late(w) ? 'warn' : 'info', 'dnssec', w.code, w.params));
     const cds = await values(apex, 59);
     if (cds.length) f.push(F('info', 'dnssec', 'dnssec-cds'));
   }
@@ -276,13 +278,11 @@ export async function health(input: string, selectors: string[], onProgress?: (w
   if (k) f.push(...k.findings);
   const sendsMail = !!m?.report.hosts.length;
   if (!sendsMail && !m?.report.nullMx && s?.report.root.record == null) f.push(F('info', 'mail', 'no-mail-hint'));
-  const [sts, tr, bi] = await Promise.all([
-    step('MTA-STS', mtaSts(apex, m?.report.hosts.map((x) => x.host) ?? [])), step('TLS-RPT', tlsRpt(apex)), step('BIMI', bimi(apex, d?.report.record ? d.report.tags : null)),
+  const hosts = m?.report.hosts.map((x) => x.host) ?? [];
+  const [sts, tr, da, bi] = await Promise.all([
+    step('MTA-STS', mtaSts(apex, hosts)), step('TLS-RPT', tlsRpt(apex)), step('DANE', dane(apex, hosts)), step('BIMI', bimi(apex, d?.report.record ? d.report.tags : null)),
   ]);
-  if (sendsMail) {
-    if (sts) f.push(...sts.findings);
-    if (tr) f.push(...tr.findings);
-  }
+  if (sendsMail) for (const x of [sts, tr, da]) if (x) f.push(...x.findings);
   if (bi) f.push(...bi.findings.filter((x) => x.code !== 'bimi-none' || sendsMail));
   if (m && s && d && k && sts && bi) h.mail = { mx: m.report, spf: s.report, dmarc: d.report, dkim: k, sts: sts.report, tlsrpt: tr?.record ?? null, bimi: bi.report };
 

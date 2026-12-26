@@ -106,6 +106,91 @@ html.topic-theme[data-topic='tools'] #dns .cr-more > :not(summary) { margin-top:
 html.topic-theme[data-topic='tools'] #dns [data-legend] span { box-shadow: none !important; }
 html.topic-theme[data-topic='tools'] #dns [data-globe-wrap] { border-color: var(--lk-line); background: var(--lk-panel); }
 
+/* ── the guide: what exists, line by line. The layout serves both looks, the colours below are the control room's ── */
+#dns-tabs, #dns .dn-guide :is([id^='g-'], .dn-fam) { scroll-margin-top: 72px; }
+#dns .dn-fam { display: grid; gap: 6px 32px; margin-bottom: 26px; }
+#dns .dn-item > summary { position: relative; display: grid; grid-template-columns: 7.75rem minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; padding: 9px 26px 9px 0; line-height: 1.5; list-style: none; cursor: pointer; }
+#dns .dn-item > summary::-webkit-details-marker { display: none; }
+#dns .dn-item > summary::after { content: ''; position: absolute; right: 6px; top: 1.05em; width: 8px; height: 8px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; opacity: 0.6; transform: rotate(45deg); transition: transform 0.15s; }
+#dns .dn-item[open] > summary::after { transform: translateY(4px) rotate(225deg); }
+#dns .dn-body { display: grid; gap: 10px; padding: 2px 0 20px calc(7.75rem + 16px); max-width: calc(7.75rem + 16px + 68ch); line-height: 1.6; }
+#dns .dn-body > * { min-width: 0; margin: 0; }
+#dns .dn-body dl { display: grid; gap: 8px; }
+#dns .dn-body dl > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; }
+#dns .dn-body dd { margin: 0; }
+#dns .dn-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+#dns .dn-now { display: grid; gap: 6px; justify-items: start; }
+#dns .dn-now[hidden] { display: none; }
+#dns .dn-now li { display: flex; gap: 8px; overflow-wrap: anywhere; }
+#dns .dn-now li > span { flex: none; width: 1.2em; }
+#dns .dn-state { --st: var(--t-dim); font-size: 0.8125rem; white-space: nowrap; }
+#dns .dn-state::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--st); vertical-align: 0.06em; }
+#dns .dn-state.st-ok { --st: var(--t-green); }
+#dns .dn-state.st-part { --st: var(--t-cyan); }
+#dns .dn-state.st-warn { --st: var(--t-yellow); }
+#dns .dn-state.st-crit { --st: var(--t-red); }
+#dns .dn-state:is(.st-none, .st-unseen)::before { background: none; box-shadow: inset 0 0 0 1.6px var(--st); }
+#dns .dn-algo { border-collapse: collapse; }
+#dns .dn-algo :is(th, td) { padding: 8px 16px 8px 0; line-height: 1.45; }
+@media (min-width: 1100px) { #dns .dn-fam { grid-template-columns: 190px minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  #dns .dn-item > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  #dns .dn-item > summary .dn-what { grid-column: 1 / -1; grid-row: 2; }
+  #dns .dn-body { padding-left: 0; }
+  #dns .dn-body dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* each use on its own, its three columns one under the other */
+  #dns .dn-algo thead { display: none; }
+  #dns .dn-algo :is(tbody, tr, th) { display: block; }
+  #dns .dn-algo tr { padding: 10px 0; }
+  #dns .dn-algo th { padding: 0 0 4px; }
+  #dns .dn-algo td { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; padding: 2px 0; }
+  #dns .dn-algo td::before { content: attr(data-h); color: var(--t-dim); }
+  #dns .dn-algo td.dn-nil { display: none; }
+}
+html.topic-theme[data-topic='tools'] #dns .dn-guide { margin-top: 52px; }
+html.topic-theme[data-topic='tools'] #dns .dn-guide > h2 { margin-bottom: 6px; font-size: 1.625rem; letter-spacing: -0.03em; line-height: 1.2; }
+html.topic-theme[data-topic='tools'] #dns .dn-guide > p { max-width: 68ch; margin-bottom: 4px; color: var(--lk-soft); font-size: 1rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-guide > p:has(+ .dn-fam), html.topic-theme[data-topic='tools'] #dns .dn-guide > p:has(+ [data-seen]) { margin-bottom: 26px; }
+html.topic-theme[data-topic='tools'] #dns .dn-guide > .dn-seen { margin-bottom: 14px; color: var(--lk-ink); font-weight: 500; }
+html.topic-theme[data-topic='tools'] #dns .dn-fam { margin-bottom: 34px; }
+html.topic-theme[data-topic='tools'] #dns .dn-fam h3 { color: var(--lk-ink); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.015em; }
+html.topic-theme[data-topic='tools'] #dns .dn-fam > ul { border-bottom: 1px solid var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns .dn-fam li { margin: 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-item { border-color: var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns .dn-item > summary { min-height: 46px; padding: 11px 30px 11px 0; font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-item > summary:hover { background: var(--lk-mark); }
+html.topic-theme[data-topic='tools'] #dns .dn-item > summary > b { color: var(--lk-ink); font-weight: 600; }
+html.topic-theme[data-topic='tools'] #dns .dn-item > summary > .dn-what { color: var(--lk-soft); }
+html.topic-theme[data-topic='tools'] #dns .dn-item[open] > summary > .dn-what { color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns .dn-state { color: var(--lk-ink); font-size: 0.875rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-state.st-ok { --st: var(--lk-main); }
+html.topic-theme[data-topic='tools'] #dns .dn-body { color: var(--lk-soft); font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-body dt { color: var(--lk-ink); font-weight: 500; }
+html.topic-theme[data-topic='tools'] #dns .dn-body .dn-code { padding: 10px 14px; border-color: var(--lk-line); background: var(--lk-deep); color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns .dn-now { padding: 12px 16px; border: 1px solid var(--lk-line); border-radius: 11px; background: var(--lk-panel); color: var(--lk-ink); }
+html.topic-theme[data-topic='tools'] #dns .dn-now > p { color: var(--lk-soft); font-size: 0.875rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-pick { padding: 22px 26px; }
+html.topic-theme[data-topic='tools'] #dns .dn-pick > h3 { color: var(--lk-ink); font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+html.topic-theme[data-topic='tools'] #dns .dn-pick > p { max-width: 74ch; color: var(--lk-soft); font-size: 0.9375rem; line-height: 1.6; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo { margin: 6px 0 14px; font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo :is(th, td) { padding: 10px 18px 10px 0; background: none; color: var(--lk-soft); font-size: inherit; font-weight: 400; vertical-align: baseline; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo thead :is(th, td) { font-size: 0.8125rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo tr { border: 0; cursor: default; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo :is(th, td) { border-bottom: 1px solid var(--lk-line); }
+html.topic-theme[data-topic='tools'] #dns .dn-algo tr:last-child > :is(tbody th, tbody td) { border-bottom: 0; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo th b { display: block; color: var(--lk-ink); font-weight: 600; }
+html.topic-theme[data-topic='tools'] #dns .dn-algo td.s-ok { color: var(--lk-ink); font-weight: 600; }
+html.topic-theme[data-topic='tools'] #dns .dn-alg { display: grid; gap: 6px; max-width: 74ch; margin-bottom: 24px; color: var(--lk-soft); font-size: 0.9375rem; }
+html.topic-theme[data-topic='tools'] #dns .dn-alg b { font-weight: 500; }
+html.topic-theme[data-topic='tools'] #dns details.group > .dn-learn { margin-top: -6px; }
+@media (max-width: 640px) {
+  html.topic-theme[data-topic='tools'] #dns .dn-guide { margin-top: 40px; }
+  html.topic-theme[data-topic='tools'] #dns .dn-guide > h2 { font-size: 1.4375rem; }
+  html.topic-theme[data-topic='tools'] #dns .dn-pick { padding: 18px 16px; }
+  html.topic-theme[data-topic='tools'] #dns .dn-algo tr + tr { border-top: 1px solid var(--lk-line); }
+  html.topic-theme[data-topic='tools'] #dns .dn-algo tbody :is(th, td) { padding: 2px 0; border: 0; }
+}
+
 /* ── the local bridge, at the foot ── */
 html.topic-theme[data-topic='tools'] #dns #dns-bridge { margin-top: 36px; padding: 14px 20px; }
 html.topic-theme[data-topic='tools'] #dns:not(:has(.lk-app)) #dns-bridge { margin-top: 48px; }

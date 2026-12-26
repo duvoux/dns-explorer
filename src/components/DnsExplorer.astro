@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import '../styles/tools-dns.css';
 import ToolIcon from './ToolIcon.astro';
 import { UI, type Lang } from '../lib/dnsText';
+import { GUIDE, TOPICS, type Topic } from '../lib/dnsGuide';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -22,6 +23,10 @@ const PATH = {
 }[lang];
 const ICONS: Record<string, string> = { health: 'health', records: 'list', propagation: 'globe', delegation: 'org', dnssec: 'shield', mail: 'mail', reverse: 'reach', view3d: 'cube' };
 const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnssec-failed.org', '1.1.1.1'];
+const G = GUIDE[lang];
+const families = G.groups.map((g) => ({ ...g, rows: Object.entries(g.lines).map(([id, line]) => ({ id, ...line!, ...TOPICS[id as Topic] })) }));
+// the public copy of this tool (github.com/duvoux/dns-explorer) has no articles: its links lead to duvoux.net
+const article = `${import.meta.env.SITE ? '' : 'https://duvoux.net'}${lang === 'fr' ? '' : `/${lang}`}/articles/dns-security`;
 ---
 
 <div id="dns" data-lang={lang} class="font-mono text-sm">
@@ -40,7 +45,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     </label>
     <button type="submit" class={`${btn} lk-primary py-2`}>{S.analyse}</button>
   </form>
-  <p class="dn-ex text-terminal-dim text-xs mb-1"><span>{S.examples}</span> {examples.map((e) => <a href={`?q=${e}`} data-example={e} class="text-terminal-cyan hover:underline mr-2">{e}</a>)}</p>
+  <p class="dn-ex text-terminal-dim text-xs mb-1"><span>{S.examples}</span> {examples.map((e) => <a href={`?q=${e}`} data-example={e} class="inline-block text-terminal-cyan hover:underline mr-2">{e}</a>)}</p>
   <p class="dn-priv text-terminal-dim text-xs mb-4">{S.privacy} <span id="dns-bridge-state"></span></p>
   <ol id="dns-path" class="lk-only dn-path" aria-label={PATH.label}></ol>
 
@@ -54,6 +59,50 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     {tabs.map(([id]) => <section data-panel={id} hidden></section>)}
   </div>
   </div>
+
+  <section id="dns-guide" class="dn-guide mt-10">
+    <h2 class="text-lg text-terminal-green font-bold mb-1">{G.title}</h2>
+    <p class="text-terminal-white/80 mb-1">{G.lead}</p>
+    <p class="text-terminal-dim text-xs mb-6">{G.order}</p>
+    <p class="dn-seen text-terminal-dim text-xs mb-3" data-seen hidden></p>
+    {families.map((g) => (
+      <section class="dn-fam">
+        <div class="dn-fam-t"><h3 class="text-terminal-yellow font-bold">{g.title}</h3><p class="text-terminal-dim text-xs">{g.sub}</p></div>
+        <ul>
+          {g.rows.map((r) => (
+            <li>
+              <details class="dn-item border-t border-terminal-green/20" id={`g-${r.id}`} data-topic-line={r.id}>
+                <summary><b class="text-terminal-cyan">{r.name}</b><span class="dn-what text-terminal-white/80">{r.what}</span><span class="dn-state" data-state hidden></span></summary>
+                <div class="dn-body text-terminal-white/80">
+                  <p>{r.how}</p>
+                  <dl><div><dt class="text-terminal-yellow">{G.risk}</dt><dd>{r.risk}</dd></div><div><dt class="text-terminal-yellow">{G.pick}</dt><dd>{r.pick}</dd></div></dl>
+                  {r.code && <pre class="dn-code text-xs text-terminal-cyan bg-black/30 border border-terminal-green/10 rounded p-2"><code>{r.code(G.domain, G.print)}</code></pre>}
+                  <div class="dn-now" data-now hidden></div>
+                  {r.section && <p class="text-xs"><a href={`${article}#s${r.section}`} class="text-terminal-cyan underline">{G.article}</a></p>}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+    <div id="g-algo" class="dn-pick border border-terminal-green/30 rounded p-4 mt-6">
+      <h3 class="text-terminal-green font-bold mb-1">{G.algo.title}</h3>
+      <p class="text-terminal-white/80 mb-3">{G.algo.lead}</p>
+      <table class="dn-algo w-full text-xs">
+        <thead><tr><td></td>{G.algo.head.map((h) => <th scope="col" class="text-left text-terminal-yellow font-normal">{h}</th>)}</tr></thead>
+        <tbody>
+          {G.algo.rows.map((r) => (
+            <tr class="border-t border-terminal-green/20 align-top">
+              <th scope="row" class="text-left font-normal"><b class="text-terminal-cyan">{r.name}</b> <span class="text-terminal-dim">{r.what}</span></th>
+              {[r.pick, r.ok, r.no].map((x, i) => <td data-h={G.algo.head[i]} class:list={[!x && 'dn-nil', i === 0 ? 'text-terminal-green s-ok' : 'text-terminal-white/80']}>{x}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="text-terminal-dim text-xs mt-3">{G.algo.why}</p>
+    </div>
+  </section>
 
   <details id="dns-bridge" class="border border-terminal-green/30 rounded p-4 mt-8">
     <summary class="cursor-pointer text-terminal-green font-bold">⚙ {S.bridgeTitle}</summary>
@@ -82,12 +131,13 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
 <script>
   import { UI, findingText, problemText, type Lang } from '../lib/dnsText';
   import { RESOLVERS, ROOT_SERVERS, ask, query, setPrimary, getPrimary, setBridge, getBridge, connectBridge, clearCache, finalRRs, type Resolver, type Answer } from '../lib/dns';
-  import { sameName, normName, reverseName, isIp, typeNumber, typeName, rrLine, rcodeName, ALGORITHMS, DIGESTS, EDE, type RR } from '../lib/dnsWire';
+  import { GUIDE_WORDS, TOPICS, algAdvice, stateOf, topicOf, type Topic } from '../lib/dnsGuide';
+  import { sameName, normName, reverseName, isIp, isSubdomain, typeNumber, typeName, rrLine, rcodeName, algName, ALGORITHMS, DIGESTS, EDE, type RR } from '../lib/dnsWire';
   import { validate, type Validation, type Status } from '../lib/dnssec';
   import { health, delegation, trace, authServers, compare, zoneOf, type Health, type TraceStep, type Compared } from '../lib/dnsHealth';
   import { Dns3DView, type Tree, type TreeZone } from '../lib/dns3d';
   import { CONTROL_ROOM, lineIcons } from '../lib/controlRoom';
-  import { mx, spf, dmarc, dkim, mtaSts, tlsRpt, bimi, ptrCheck, type Finding, type SpfNode } from '../lib/dnsMail';
+  import { mx, spf, dmarc, dkim, mtaSts, tlsRpt, dane, bimi, ptrCheck, type Finding, type SpfNode } from '../lib/dnsMail';
 
   const root = document.getElementById('dns')!;
   const lang = root.dataset.lang as Lang;
@@ -108,10 +158,14 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   const date = (t: number) => new Date(t * 1000).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
   /** what adds up to the figure of a finding: a name and its share on each line */
   const partList = (parts: [string, number][]) => `<div class="dn-parts text-xs ml-5 mt-1 mb-3 max-w-md"><p class="text-terminal-dim">${esc(S.branches)}</p><ul>${parts.map(([name, n]) => `<li class="flex justify-between gap-4 border-b border-terminal-green/10 py-0.5"><span class="text-terminal-cyan break-all">${esc(name)}</span><b class="text-terminal-yellow">${n}</b></li>`).join('')}</ul></div>`;
+  const GW = GUIDE_WORDS[lang];
+  /** a link to the line of the guide about this mechanism (or to `algo`, the table of the algorithms) */
+  const guideLink = (id: Topic | 'algo') => `<a href="#g-${id}" data-guide="${id}" class="text-terminal-cyan underline">${esc(id === 'algo' ? GW.which : GW.about.replace('{t}', TOPICS[id].name))}</a>`;
   function findings(list: Finding[]): string {
     return `<ul class="space-y-1">${list.map((f) => {
       const t = findingText(lang, f.code, f.params);
-      return `<li><details class="group"><summary class="cursor-pointer ${SEV_CLS[f.sev]} list-none"><span class="inline-block w-5">${SEV_ICON[f.sev]}</span>${esc(t.title)} <span class="text-terminal-dim text-xs group-open:hidden">· ${esc(S.why)}</span></summary><p class="text-terminal-white/80 text-xs ml-5 mt-1 mb-2 max-w-3xl">${esc(t.why)}</p>${f.parts?.length ? partList(f.parts) : ''}</details></li>`;
+      const topic = topicOf(f);
+      return `<li><details class="group"><summary class="cursor-pointer ${SEV_CLS[f.sev]} list-none"><span class="inline-block w-5">${SEV_ICON[f.sev]}</span>${esc(t.title)} <span class="text-terminal-dim text-xs group-open:hidden">· ${esc(S.why)}</span></summary><p class="text-terminal-white/80 text-xs ml-5 mt-1 mb-2 max-w-3xl">${esc(t.why)}</p>${f.parts?.length ? partList(f.parts) : ''}${topic ? `<p class="dn-learn text-xs ml-5 mb-2">${guideLink(topic)}</p>` : ''}</details></li>`;
     }).join('')}</ul>`;
   }
 
@@ -150,6 +204,38 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     }).join('');
   }
   lineIcons(root);
+
+  // ── the guide: opened from the report, and marked with where the analysed domain stands ──
+  function openGuide(id: string) {
+    const el = document.getElementById(`g-${id}`);
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) { el.open = true; el.querySelector('summary')!.focus({ preventScroll: true }); }
+    el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  root.addEventListener('click', (e) => {
+    const at = e.target as Element;
+    const a = at.closest<HTMLAnchorElement>('a[data-guide]');
+    if (a) { e.preventDefault(); openGuide(a.dataset.guide!); return; }
+    const b = at.closest<HTMLButtonElement>('button[data-go-tab]');
+    if (b) { setTab(b.dataset.goTab as Tab); $('dns-tabs').scrollIntoView({ block: 'start' }); }
+  });
+  function paintGuide(h: Health | null) {
+    const d = h ? h.apex.replace(/\.$/, '') : '';
+    const seen = $('dns-guide').querySelector<HTMLElement>('[data-seen]')!;
+    seen.hidden = !h;
+    seen.textContent = h ? GW.seen.replace('{d}', d) : '';
+    for (const line of $('dns-guide').querySelectorAll<HTMLElement>('[data-topic-line]')) {
+      const id = line.dataset.topicLine as Topic;
+      const st = h ? stateOf(id, h.findings) : null;
+      const mark = line.querySelector<HTMLElement>('[data-state]')!, now = line.querySelector<HTMLElement>('[data-now]')!;
+      mark.hidden = !st;
+      mark.className = `dn-state st-${st}`;
+      mark.textContent = st ? GW.states[st] : '';
+      const list = st ? h!.findings.filter((f) => topicOf(f) === id) : [];
+      now.hidden = !list.length;
+      now.innerHTML = list.length ? `<p class="text-terminal-yellow">${esc(GW.on.replace('{d}', d))}</p><ul>${list.map((f) => `<li><span class="${SEV_CLS[f.sev]}">${SEV_ICON[f.sev]}</span> ${esc(findingText(lang, f.code, f.params).title)}</li>`).join('')}</ul>${TOPICS[id].tab ? `<button type="button" class="${btn}" data-go-tab="${TOPICS[id].tab}">${esc(GW.tab.replace('{t}', S.tabs[TOPICS[id].tab!]))}</button>` : ''}` : '';
+    }
+  }
 
   // ── state ──
   type Tab = keyof typeof S.tabs;
@@ -220,6 +306,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     $('dns-work').classList.add('lk-app');
     zones = []; missing = '';
     paintPath(current.name);
+    paintGuide(null);
     for (const t of TABS) panel(t).innerHTML = '';
     setTab(current.tab);
   }
@@ -253,6 +340,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     healthResult ??= health(current.name, sels, (w) => { if (id === runId) { done.push(w); progress(); } });
     const h = await healthResult;
     if (h.dnssec && id === runId) { zones = h.dnssec.chain; paintPath(current.name); }
+    if (id === runId) paintGuide(h.score || h.dnssec ? h : null);
     if (CONTROL_ROOM) { guard(report(h)); return; }
     const counts = { crit: 0, warn: 0, info: 0, ok: 0 };
     for (const f of h.findings) counts[f.sev]++;
@@ -508,10 +596,18 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
       <ul class="text-xs">${r.rrs.map((x) => `<li class="text-terminal-cyan break-all">${esc(x.text.slice(0, 200))}</li>`).join('')}</ul>
       <ul class="text-xs">${r.sigs.map((s) => `<li>${sigText(s)}</li>`).join('')}</ul></div>`).join('');
     const denial = v.denial ? `<div class="border border-terminal-green/20 rounded p-3 mb-2 text-xs"><span class="text-terminal-white">${esc(rcodeName(v.rcode))} · ${v.denial.kind.toUpperCase()}</span> <span class="${v.denial.covers && v.denial.sigsOk ? 'text-terminal-green s-ok' : 'text-terminal-red'}">${v.denial.covers && v.denial.sigsOk ? '✔' : '✗'}</span><div class="text-terminal-dim break-all">${esc(v.denial.detail)}</div></div>` : '';
+    // the zone that holds the name (a CNAME can lead the chain into others): what signs it, and whether that is a good choice
+    const own = v.chain.filter((z) => isSubdomain(current.name, z.zone)).pop();
+    const zone = own?.zone.replace(/(.)\.$/, '$1') ?? '';
+    const algs = [...new Set(own?.keys.map((k) => k.algorithm))];
+    const bits = (n: number) => Math.min(...own!.keys.filter((k) => k.algorithm === n).map((k) => k.bits));
+    const choice = !own ? '' : `<div class="dn-alg text-xs mb-4">${algs.length
+      ? algs.map((n) => `<p><b class="text-terminal-white">${esc(GW.algo.replace('{z}', zone))} ${n}, ${esc(algName(n))}.</b> ${esc(algAdvice(lang, n, bits(n)))}</p>`).join('')
+      : `<p>${esc(GW.unsigned.replace('{z}', zone))}</p>`}<p>${guideLink('algo')} · ${guideLink('dnssec')}</p></div>`;
     guard(`<div class="flex flex-wrap gap-6 items-baseline mb-3"><div class="text-2xl">${badge(v.status)}</div>
       <div class="text-xs text-terminal-dim">${esc(current.name)} ${esc(typeName(t))} · ${esc(S.resolverAd)}: ${v.resolverAd ? '<span class="text-terminal-green s-ok">AD ✔</span>' : '—'}</div></div>
       ${v.problems.length ? `<p class="text-terminal-red text-xs mb-2">${v.problems.map((x) => esc(problemText(lang, x))).join(' · ')}</p>` : ''}
-      ${h2(S.chain)}${chain}${sets || denial ? h2(S.answer) : ''}${sets}${denial}`);
+      ${choice}${h2(S.chain)}${chain}${sets || denial ? h2(S.answer) : ''}${sets}${denial}`);
   }
 
   // ── mail ──
@@ -535,7 +631,8 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
     });
     const selectors = sels.split(',').map((s) => s.trim()).filter(Boolean);
     const [m, s, dm, dk] = await Promise.all([mx(d), spf(d), dmarc(d), dkim(d, selectors, true)]);
-    const [sts, tr, bi] = await Promise.all([mtaSts(d, m.report.hosts.map((h) => h.host)), tlsRpt(d), bimi(d, dm.report.record ? dm.report.tags : null)]);
+    const hosts = m.report.hosts.map((h) => h.host);
+    const [sts, tr, da, bi] = await Promise.all([mtaSts(d, hosts), tlsRpt(d), dane(d, hosts), bimi(d, dm.report.record ? dm.report.tags : null)]);
     if (id !== runId) return;
     const sec = (title: string, body: string, f: Finding[]) => `${h2(title)}${f.length ? `<div class="mb-2">${findings(f)}</div>` : ''}${body}`;
     const mxRows = m.report.hosts.map((h) => [String(h.pref), `<span class="text-terminal-cyan">${esc(h.host)}</span>${h.cname ? ` <span class="text-terminal-yellow">CNAME → ${esc(h.cname)}</span>` : ''}`, esc(h.ips.join(' ')), h.ptr.map((x) => `${esc(x.ip)} → ${x.names.length ? esc(x.names.join(' ')) : '<span class="text-terminal-red">—</span>'} ${x.fcrdns ? '<span class="text-terminal-green s-ok">✔</span>' : ''}`).join('<br>')]);
@@ -546,6 +643,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
       + sec('DMARC', dm.report.record ? `<p class="text-xs text-terminal-dim mb-1">${esc(dm.report.from)}</p>${kv(dm.report.tags)}` : '', dm.findings)
       + sec('DKIM', dk.keys.length ? table(['selector', 'type', S.bits, S.record], dk.keys.map((k) => [`<span class="text-terminal-yellow">${esc(k.selector)}</span>${k.cname ? `<br><span class="text-terminal-dim">→ ${esc(k.cname)}</span>` : ''}`, esc(k.type), k.revoked ? 'revoked' : String(k.bits), `<span class="text-terminal-cyan break-all text-[11px]">${esc(k.record.slice(0, 160))}${k.record.length > 160 ? '…' : ''}</span>`])) : '', dk.findings)
       + sec('MTA-STS · TLS-RPT', `${sts.report.record ? `<p class="text-xs"><span class="text-terminal-yellow">_mta-sts</span> <span class="text-terminal-cyan">${esc(sts.report.record)}</span></p>` : ''}${sts.report.policy ? `<p class="text-xs text-terminal-dim mt-1">${esc(S.policy)} (${esc(S.fetchedBy)} ${esc(sts.report.fetched)})</p><pre class="text-xs text-terminal-white/90 bg-black/30 rounded p-2 overflow-x-auto">${esc(sts.report.policy.raw)}</pre>` : ''}${tr.record ? `<p class="text-xs mt-1"><span class="text-terminal-yellow">_smtp._tls</span> <span class="text-terminal-cyan">${esc(tr.record)}</span></p>` : ''}`, [...sts.findings, ...tr.findings])
+      + (hosts.length ? sec('DANE (TLSA)', da.report.hosts.some((h) => h.tlsa.length) ? table(['MX', 'TLSA', 'DNSSEC'], da.report.hosts.map((h) => [`<span class="text-terminal-cyan">${esc(h.host)}</span>`, h.tlsa.length ? `<span class="break-all">${h.tlsa.map((x) => esc(x)).join('<br>')}</span>` : '—', h.tlsa.length ? badge(h.status) : ''])) : '', da.findings) : '')
       + sec('BIMI', bi.report.record ? `<p class="text-xs"><span class="text-terminal-yellow">default._bimi</span> <span class="text-terminal-cyan break-all">${esc(bi.report.record)}</span></p>${bi.report.logo ? `<p class="text-xs mt-1">${esc(S.logo)}: <a href="${esc(bi.report.logo)}" target="_blank" rel="noopener noreferrer" class="text-terminal-cyan underline break-all">${esc(bi.report.logo)}</a></p>` : ''}` : '', bi.findings);
   }
 
@@ -634,6 +732,7 @@ const examples = ['duvoux.net', 'google.com', 'cloudflare.com', 'nic.fr', 'dnsse
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem(BRIDGE_KEY) ?? 'null'); } catch { return null; } })();
   const pending = h.get('bridge') && h.get('token') ? { addr: h.get('bridge')!, token: h.get('token')! } : saved;
   if (h.has('token')) history.replaceState(null, '', `${location.pathname}${location.search}`);
+  if (/^#g-[a-z]+$/.test(location.hash)) openGuide(location.hash.slice(3));
   (async () => {
     if (pending) { $<HTMLInputElement>('dns-addr').value = pending.addr; await connect(pending.addr, pending.token); }
     const q = params.get('q');

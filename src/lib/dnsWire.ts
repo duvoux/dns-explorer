@@ -24,6 +24,9 @@ export const ALGORITHMS: Record<number, string> = {
   1: 'RSAMD5', 3: 'DSA', 5: 'RSASHA1', 6: 'DSA-NSEC3-SHA1', 7: 'RSASHA1-NSEC3-SHA1', 8: 'RSASHA256', 10: 'RSASHA512',
   12: 'ECC-GOST', 13: 'ECDSAP256SHA256', 14: 'ECDSAP384SHA384', 15: 'ED25519', 16: 'ED448',
 };
+/** the usual name of the algorithms still met, for people */
+const ALG_NAMES: Record<number, string> = { 5: 'RSA/SHA-1', 7: 'RSA/SHA-1', 8: 'RSA/SHA-256', 10: 'RSA/SHA-512', 13: 'ECDSA P-256', 14: 'ECDSA P-384', 15: 'Ed25519', 16: 'Ed448' };
+export const algName = (n: number) => ALG_NAMES[n] ?? ALGORITHMS[n] ?? '?';
 export const DIGESTS: Record<number, string> = { 1: 'SHA-1', 2: 'SHA-256', 3: 'GOST', 4: 'SHA-384' };
 // Extended DNS Errors (RFC 8914)
 export const EDE: Record<number, string> = {

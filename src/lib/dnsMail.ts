@@ -1,10 +1,12 @@
 // /dns: the mail records of a domain. MX (and their reverse DNS), SPF (RFC 7208: every term, the 10-lookup and
 // 2-void-lookup limits counted through includes and redirects), DKIM (selectors given or guessed, key size), DMARC
-// (RFC 7489, external report authorization), MTA-STS (RFC 8461) and its policy, TLS-RPT (RFC 8460) and BIMI.
+// (RFC 9989, external report authorization of RFC 9990), MTA-STS (RFC 8461) and its policy, TLS-RPT (RFC 8460),
+// DANE (RFC 7672: the TLSA records of the mail servers, validated) and BIMI.
 // Every check returns findings (code + params); lib/dnsText.ts holds their titles and explanations.
 
 import { ask, values, finalRRs, getBridge, bridgeMtaSts, cnameChain } from './dns';
 import { normName, reverseName, sameName, unb64, type RR } from './dnsWire';
+import { validate, type Status } from './dnssec';
 
 export type Sev = 'crit' | 'warn' | 'info' | 'ok';
 /** `parts`: what adds up to the figure of the title, the largest first */
@@ -183,8 +185,10 @@ export async function dmarc(domain: string): Promise<{ report: DmarcReport; find
   else if (p === 'none') f.push(F('warn', 'dmarc', 'dmarc-p-none'));
   if (t.sp && t.sp.toLowerCase() === 'none' && p !== 'none') f.push(F('warn', 'dmarc', 'dmarc-sp-none'));
   if (t.pct && +t.pct < 100) f.push(F('warn', 'dmarc', 'dmarc-pct', { pct: t.pct }));
+  // t=y asks for the policy one step below: quarantine becomes none, reject becomes quarantine (RFC 9989 §4.7)
+  if (/^y$/i.test(t.t ?? '') && p !== 'none') f.push(F(p === 'reject' ? 'info' : 'warn', 'dmarc', 'dmarc-testing', { p, real: p === 'reject' ? 'quarantine' : 'none' }));
   if (!t.rua) f.push(F('info', 'dmarc', 'dmarc-no-rua'));
-  // reports sent to another domain need its consent: <domain>._report._dmarc.<other> (RFC 7489 §7.1)
+  // reports sent to another domain need its consent: <domain>._report._dmarc.<other> (RFC 9990 §4)
   const dests = [t.rua, t.ruf].filter(Boolean).flatMap((v) => v.split(',')).map((u) => /mailto:[^@]+@([^!,\s]+)/i.exec(u)?.[1]).filter(Boolean) as string[];
   for (const d of [...new Set(dests.map((x) => x.toLowerCase()))]) {
     if (sameName(orgDomain(d), orgDomain(domain))) continue;
@@ -304,6 +308,32 @@ export async function tlsRpt(domain: string): Promise<{ record: string | null; f
   if (!recs.length) return { record: null, findings: [F('info', 'mta-sts', 'tlsrpt-none')] };
   if (!/rua=(mailto:|https:)/i.test(recs[0])) return { record: recs[0], findings: [F('warn', 'mta-sts', 'tlsrpt-bad')] };
   return { record: recs[0], findings: [F('ok', 'mta-sts', 'tlsrpt-ok')] };
+}
+
+// ── DANE: the keys of the mail servers, in the signed DNS (RFC 7672) ──
+export interface DaneHost { host: string; tlsa: string[]; status: Status }
+export interface DaneReport { hosts: DaneHost[] }
+export async function dane(domain: string, mxHosts: string[]): Promise<{ report: DaneReport; findings: Finding[] }> {
+  const hosts = await Promise.all([...new Set(mxHosts)].map(async (host): Promise<DaneHost> => {
+    const name = `_25._tcp.${host}`;
+    const tlsa = finalRRs((await ask(name, 52)).msg, name, 52).map((r) => r.text);
+    return { host, tlsa, status: tlsa.length ? (await validate(name, 52)).status : 'insecure' };
+  }));
+  const report: DaneReport = { hosts };
+  const held = hosts.filter((h) => h.tlsa.length);
+  if (!held.length) return { report, findings: [F('info', 'dane', 'dane-none')] };
+  const names = (l: DaneHost[]) => l.map((h) => h.host.replace(/\.$/, '')).join(', ');
+  const f: Finding[] = [];
+  const safe = held.filter((h) => h.status === 'secure');
+  for (const [status, sev, code] of [['bogus', 'crit', 'dane-bogus'], ['insecure', 'warn', 'dane-unsigned'], ['indeterminate', 'info', 'dane-unverified']] as [Status, Sev, string][]) {
+    const l = held.filter((h) => h.status === status);
+    if (l.length) f.push(F(sev, 'dane', code, { hosts: names(l) }));
+  }
+  if (safe.length && safe.length < hosts.length) f.push(F('info', 'dane', 'dane-partial', { n: safe.length, total: hosts.length }));
+  // the names of the servers must be signed too, or they can be replaced on the way
+  if (safe.length && (await validate(domain, 15)).status !== 'secure') f.push(F('info', 'dane', 'dane-mx-unsigned', { domain: domain.replace(/\.$/, '') }));
+  if (safe.length && !f.length) f.push(F('ok', 'dane', 'dane-ok', { n: safe.length }));
+  return { report, findings: f };
 }
 export interface BimiReport { record: string | null; logo?: string; vmc?: string }
 export async function bimi(domain: string, dmarcTags: Record<string, string> | null): Promise<{ report: BimiReport; findings: Finding[] }> {
